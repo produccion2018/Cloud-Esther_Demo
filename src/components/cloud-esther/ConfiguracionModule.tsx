@@ -43,6 +43,9 @@ import { nivelModulo, useConIA, type NivelModulo } from "@/lib/cloud-esther/nive
 
 import { MODULES, ModuleIcon, PLANS, availableIn, planLevel, useCloudEsther, type PlanId } from "@/lib/cloud-esther/data";
 import { SedesEditor } from "@/components/cloud-esther/SedesEditor";
+import { idFiscalDe } from "@/lib/cloud-esther/id-fiscal";
+import { PAISES_FISCALES, setFacturacion, storeFacturacion } from "@/lib/cloud-esther/facturacion-store";
+import { capitalizarSede } from "@/lib/utils";
 import { ModulosAdicionales } from "@/components/cloud-esther/facturacion/ModulosAdicionales";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { SLUG_DEMO } from "@/lib/clinica/demo-admin";
@@ -585,6 +588,41 @@ function GeneralTab({
   const set = (k: keyof DatosClinica) => (e: { target: { value: string } }) =>
     setDatos((d) => ({ ...d, [k]: e.target.value }));
   const paisElegido = paises.find((p) => p.codigo === datos.pais);
+  // La identificación fiscal como se llama en el país de la clínica (y si está bien escrita)
+  const idf = idFiscalDe(datos.pais);
+  const [errorFiscal, setErrorFiscal] = useState("");
+  const revisarFiscal = (v: string) => {
+    const e = v.trim() ? idf.validar(v) : null;
+    setErrorFiscal(e ?? "");
+    return e;
+  };
+  const guardarDatos = () => {
+    const fiscal = datos.identificacionFiscal.trim();
+    if (fiscal && revisarFiscal(fiscal)) return onToast(`Revisá el ${idf.nombre} antes de guardar`);
+    const limpios: DatosClinica = {
+      ...datos,
+      nombre: capitalizarSede(datos.nombre) || nombreSesion,
+      identificacionFiscal: fiscal ? idf.formatear(fiscal) : "",
+      direccion: datos.direccion.trim(),
+      telefono: datos.telefono.trim(),
+      email: datos.email.trim().toLowerCase(),
+    };
+    setDatos(limpios);
+    actualizar("datosClinica", limpios);
+    // Facturación usa los mismos datos: se completan solos (sin pisar lo que ya cargaste ahí)
+    const antes = settings.datosClinica;
+    setFacturacion("config", (c) => {
+      const sinComprobantes = storeFacturacion.leer().comprobantes.length === 0;
+      return {
+        ...c,
+        ...(limpios.pais && sinComprobantes && PAISES_FISCALES.some((p) => p.id === limpios.pais) ? { pais: limpios.pais } : {}),
+        ...(!c.idFiscal.trim() || c.idFiscal === antes.identificacionFiscal ? { idFiscal: limpios.identificacionFiscal } : {}),
+        ...(!c.razonSocial.trim() || c.razonSocial === antes.nombre ? { razonSocial: limpios.nombre } : {}),
+        ...(!c.domicilio.trim() || c.domicilio === antes.direccion ? { domicilio: limpios.direccion } : {}),
+      };
+    });
+    onToast("Datos de la clínica guardados: salen así en recetas, presupuestos, comprobantes y el portal");
+  };
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_1fr_300px]">
       <SucursalesCard onToast={onToast} nombreClinica={datos.nombre || nombreSesion} />
@@ -620,11 +658,22 @@ function GeneralTab({
               </span>
             )}
           </label>
-          <CampoTexto
-            label="Identificación fiscal (CUIT, RUT, RFC…)"
-            value={datos.identificacionFiscal}
-            onChange={set("identificacionFiscal")}
-          />
+          <div>
+            <CampoTexto
+              label={idf.nombre}
+              value={datos.identificacionFiscal}
+              placeholder={idf.ejemplo ? `Ej. ${idf.ejemplo}` : "Sin completar"}
+              onChange={(e) => {
+                set("identificacionFiscal")(e);
+                if (errorFiscal) revisarFiscal(e.target.value);
+              }}
+              onBlur={() => {
+                if (!revisarFiscal(datos.identificacionFiscal) && datos.identificacionFiscal.trim())
+                  setDatos((d) => ({ ...d, identificacionFiscal: idf.formatear(d.identificacionFiscal) }));
+              }}
+            />
+            {errorFiscal && <p className="mt-1 text-[11px] font-medium text-rose-600">{errorFiscal}</p>}
+          </div>
           <CampoTexto label="Dirección" value={datos.direccion} onChange={set("direccion")} />
           <CampoTexto
             label="Teléfono"
@@ -640,17 +689,7 @@ function GeneralTab({
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            actualizar("datosClinica", {
-              ...datos,
-              nombre: datos.nombre.trim() || nombreSesion,
-            });
-            onToast("Datos de la clínica guardados");
-          }}
-          className="btn-ce mt-4"
-        >
+        <button type="button" onClick={guardarDatos} className="btn-ce mt-4">
           <CheckCircle2 className="size-4" />
           Guardar cambios
         </button>
@@ -1268,12 +1307,14 @@ function CampoTexto({
   onChange,
   placeholder,
   type = "text",
+  onBlur,
 }: {
   label: string;
   value: string;
   onChange: (e: { target: { value: string } }) => void;
   placeholder?: string;
   type?: string;
+  onBlur?: () => void;
 }) {
   return (
     <label className="block">
@@ -1284,6 +1325,7 @@ function CampoTexto({
         type={type}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
         placeholder={placeholder ?? "Sin completar"}
         className={CAMPO}
       />

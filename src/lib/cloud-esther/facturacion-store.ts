@@ -12,7 +12,7 @@ import type { PlanId } from "@/lib/cloud-esther/data";
 
 /* ───────────── Países fiscales ───────────── */
 
-export type PaisFiscalId = "AR" | "CO" | "MX" | "CL" | "UY" | "PE" | "ES" | "US";
+export type PaisFiscalId = "AR" | "CO" | "MX" | "CL" | "UY" | "PE" | "ES" | "US" | "EC" | "PY" | "CR" | "PA";
 export type PaisFiscal = {
   id: PaisFiscalId;
   nombre: string;
@@ -98,6 +98,54 @@ export const PAISES_FISCALES: PaisFiscal[] = [
     comprobantes: ["Boleta de venta electrónica", "Factura electrónica"],
     tasas: [0, 18],
     tasaSalud: 18,
+  },
+  {
+    id: "EC",
+    nombre: "Ecuador",
+    bandera: "🇪🇨",
+    moneda: "USD",
+    ente: "SRI",
+    idFiscal: "RUC",
+    codigoAutorizacion: "Clave de acceso SRI",
+    comprobantes: ["Factura electrónica", "Nota de venta"],
+    tasas: [0, 15],
+    tasaSalud: 0,
+  },
+  {
+    id: "PY",
+    nombre: "Paraguay",
+    bandera: "🇵🇾",
+    moneda: "PYG",
+    ente: "DNIT (SIFEN)",
+    idFiscal: "RUC",
+    codigoAutorizacion: "CDC",
+    comprobantes: ["Factura electrónica", "Autofactura"],
+    tasas: [0, 5, 10],
+    tasaSalud: 10,
+  },
+  {
+    id: "CR",
+    nombre: "Costa Rica",
+    bandera: "🇨🇷",
+    moneda: "CRC",
+    ente: "Ministerio de Hacienda",
+    idFiscal: "Cédula jurídica",
+    codigoAutorizacion: "Clave numérica",
+    comprobantes: ["Factura electrónica", "Tiquete electrónico"],
+    tasas: [0, 1, 2, 4, 13],
+    tasaSalud: 4,
+  },
+  {
+    id: "PA",
+    nombre: "Panamá",
+    bandera: "🇵🇦",
+    moneda: "USD",
+    ente: "DGI",
+    idFiscal: "RUC",
+    codigoAutorizacion: "CUFE",
+    comprobantes: ["Factura electrónica"],
+    tasas: [0, 7],
+    tasaSalud: 0,
   },
   {
     id: "ES",

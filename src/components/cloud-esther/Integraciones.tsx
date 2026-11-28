@@ -38,6 +38,7 @@ import { useConN8n } from "@/lib/cloud-esther/n8n-acceso";
 import { useEstadoAutomatizaciones } from "@/lib/clinica/automatizaciones";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
+import { mediosDelPais, PAISES_MERCADO_PAGO } from "@/lib/cloud-esther/medios-pais";
 import {
   conectarPagosOnline,
   desconectarPagosOnline,
@@ -183,7 +184,7 @@ function IntegracionesInner() {
     if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
   }, [real?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const paisClinica = (real?.sesion.clinica.pais || mpEstado?.pais || settingsInt.datosClinica.pais || "AR").toUpperCase();
-  const conMp = PAISES_MP.includes(paisClinica);
+  const conMp = PAISES_MERCADO_PAGO.includes(paisClinica);
   const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais" => {
     if (c.id === "pasarela-pagos") {
       if (!conMp) return "no-pais";
@@ -401,10 +402,26 @@ function IntegracionesInner() {
                   </p>
                   {c.id === "pasarela-pagos" && e === "no-pais" && (
                     <p className="mt-2 rounded-xl bg-primary/[0.04] px-3 py-2 text-[11.5px] leading-5 text-foreground/80">
-                      En tu país todavía no hay cobro online. Mandale al paciente su enlace de pago: ve tus datos para
-                      transferir y avisa «Ya pagué» con el comprobante.{" "}
-                      <Link to={"/demo/facturacion" as never} className="font-semibold text-primary hover:underline">
-                        Ir a Facturación →
+                      En tu país no hay Mercado Pago. Tus pacientes te pagan con{" "}
+                      {mediosDelPais(paisClinica).length
+                        ? `${mediosDelPais(paisClinica).map((m) => m.nombre).join(", ")} o transferencia`
+                        : "transferencia"}{" "}
+                      desde su enlace de pago, y avisan «Ya pagué» con el comprobante. Cargá tus datos en el Portal del paciente.{" "}
+                      <Link to={"/demo/portal-paciente" as never} className="font-semibold text-primary hover:underline">
+                        Ir →
+                      </Link>
+                    </p>
+                  )}
+                  {c.id === "pasarela-pagos" && e !== "no-pais" && mediosDelPais(paisClinica).some((m) => m.nombre !== "Mercado Pago") && (
+                    <p className="mt-2 rounded-xl bg-primary/[0.04] px-3 py-2 text-[11.5px] leading-5 text-foreground/80">
+                      Además, tus pacientes te pueden pagar con{" "}
+                      {mediosDelPais(paisClinica)
+                        .filter((m) => m.nombre !== "Mercado Pago")
+                        .map((m) => m.nombre)
+                        .join(", ")}
+                      : cargá tu número en el Portal del paciente.{" "}
+                      <Link to={"/demo/portal-paciente" as never} className="font-semibold text-primary hover:underline">
+                        Ir →
                       </Link>
                     </p>
                   )}
@@ -495,7 +512,6 @@ function IntegracionesInner() {
   );
 }
 
-const PAISES_MP = ["AR", "BR", "MX", "CL", "CO", "PE", "UY"];
 
 /* Conectar la cuenta de Mercado Pago DE LA CLÍNICA: la llave se prueba con Mercado Pago, se
    guarda cifrada en el servidor y no se vuelve a mostrar. En el demo se explica sin conectar. */

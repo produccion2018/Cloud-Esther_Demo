@@ -71,7 +71,15 @@ type Info = Opcion & {
   opciones: Opcion[];
   senaPct?: number;
   pagado?: number;
-  datosPago?: { titular: string; banco: string; cuenta: string; alias: string; link: string; instrucciones: string };
+  datosPago?: {
+    titular: string;
+    banco: string;
+    cuenta: string;
+    alias: string;
+    link: string;
+    instrucciones: string;
+    billeteras?: { nombre: string; dato: string }[];
+  };
 };
 
 async function pedir<T>(ruta: string, metodo = "GET", cuerpo?: unknown): Promise<T> {
@@ -564,7 +572,7 @@ function ComoPagar({ info, ver, plata, t }: { info: Info; ver: Info; plata: (n: 
   const sena = Math.round((ver.final * (info.senaPct ?? 0)) / 100);
   const faltaSena = Math.max(0, sena - pagado);
   const dp = info.datosPago;
-  const hayDatos = !!(dp && (dp.alias || dp.cuenta || dp.link || dp.instrucciones));
+  const hayDatos = !!(dp && (dp.alias || dp.cuenta || dp.link || dp.instrucciones || dp.billeteras?.length));
   if (falta === 0)
     return pagado > 0 ? (
       <p className="mx-auto mt-4 w-fit rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Pagado completo ✓</p>
@@ -589,6 +597,7 @@ function ComoPagar({ info, ver, plata, t }: { info: Info; ver: Info; plata: (n: 
       {hayDatos && dp && (
         <div className="mt-3 space-y-1.5">
           {[
+            ...(dp.billeteras ?? []).map((b) => [b.nombre, b.dato]),
             ["Alias", dp.alias],
             ["Cuenta", dp.cuenta],
             ["Titular", dp.titular],
@@ -601,7 +610,7 @@ function ComoPagar({ info, ver, plata, t }: { info: Info; ver: Info; plata: (n: 
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8a83a3]">{l}</span>
                   <span className="block truncate text-sm font-semibold">{v}</span>
                 </span>
-                {(l === "Alias" || l === "Cuenta") && (
+                {!["Titular", "Banco"].includes(l!) && (
                   <button type="button" onClick={() => copiar(v!)} className="shrink-0 rounded-full bg-[var(--marca)]/10 px-3 py-1 text-xs font-semibold text-[var(--marca)]">
                     {copiado === v ? "¡Copiado!" : "Copiar"}
                   </button>

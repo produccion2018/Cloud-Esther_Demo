@@ -30,7 +30,15 @@ type Info = {
   saldo: number;
   pendiente: number;
   informados: { monto: number; medio: string; fecha: string; estado: string }[];
-  datosPago: { titular: string; banco: string; cuenta: string; alias: string; link: string; instrucciones: string };
+  datosPago: {
+    titular: string;
+    banco: string;
+    cuenta: string;
+    alias: string;
+    link: string;
+    instrucciones: string;
+    billeteras?: { nombre: string; dato: string }[];
+  };
   subidaDisponible: boolean;
   /** La clínica cobra online con su cuenta de Mercado Pago (del país de la clínica) */
   mercadoPago?: boolean;
@@ -47,7 +55,9 @@ async function pedir<T>(ruta: string, metodo = "GET", cuerpo?: unknown): Promise
   return (await r.json()) as T;
 }
 
-const MEDIOS = ["Transferencia", "Mercado Pago", "Link de pago", "Efectivo", "Tarjeta", "Otro"] as const;
+/* Lo que entiende el servidor; las billeteras del país (Nequi, Yape…) van como transferencia
+   con su nombre en la referencia */
+const MEDIOS_SERVIDOR = ["Transferencia", "Mercado Pago", "Link de pago", "Efectivo", "Tarjeta", "Otro"];
 
 function PagarPaciente() {
   const { token } = Route.useParams();
@@ -201,7 +211,7 @@ function PagarPaciente() {
 
             {info.saldo > 0 && !listo && (
               <section className="mt-4 rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-black/5">
-                {dp && (dp.alias || dp.cuenta || dp.link || dp.instrucciones) ? (
+                {dp && (dp.alias || dp.cuenta || dp.link || dp.instrucciones || dp.billeteras?.length) ? (
                   <>
                     <p className="text-sm font-bold">{t("Cómo pagar", "Cómo pagar")}</p>
                     <div className="mt-3 space-y-1.5">
@@ -227,6 +237,17 @@ function PagarPaciente() {
                             )}
                           </div>
                         ))}
+                      {(dp.billeteras ?? []).map((b) => (
+                        <div key={b.nombre + b.dato} className="flex items-center justify-between gap-2 rounded-2xl bg-[#f6f3fd] px-3.5 py-2.5">
+                          <span className="min-w-0">
+                            <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8a83a3]">{b.nombre}</span>
+                            <span className="block truncate text-sm font-semibold">{b.dato}</span>
+                          </span>
+                          <button type="button" onClick={() => copiar(b.dato)} className="shrink-0 rounded-full bg-[var(--marca)]/10 px-3 py-1 text-xs font-semibold text-[var(--marca)]">
+                            {copiado === b.dato ? "¡Copiado!" : "Copiar"}
+                          </button>
+                        </div>
+                      ))}
                       {dp.instrucciones && <p className="px-1 text-xs text-[#6b6385]">{dp.instrucciones}</p>}
                       {dp.link && (
                         <a href={dp.link} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center rounded-full bg-[var(--marca)] text-sm font-semibold text-white">
@@ -327,7 +348,17 @@ function Avisar({
   onVolver: () => void;
 }) {
   const [monto, setMonto] = useState(String(maximo));
-  const [medio, setMedio] = useState<(typeof MEDIOS)[number]>(info.datosPago.link ? "Link de pago" : "Transferencia");
+  // Los medios de ESTA clínica: sus billeteras del país primero, después lo de siempre
+  const MEDIOS = [
+    ...(info.datosPago.billeteras ?? []).map((b) => b.nombre),
+    "Transferencia",
+    ...(info.datosPago.link ? ["Link de pago"] : []),
+    ...(info.mercadoPago ? ["Mercado Pago"] : []),
+    "Efectivo",
+    "Tarjeta",
+    "Otro",
+  ].filter((m, i, a) => a.indexOf(m) === i);
+  const [medio, setMedio] = useState<string>(MEDIOS[0] ?? "Transferencia");
   const [referencia, setReferencia] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [vista, setVista] = useState("");
@@ -369,8 +400,12 @@ function Avisar({
       onListo(
         await pedir<Info>(`/public/pagos/${token}/informar`, "POST", {
           monto: n,
-          medio,
-          ...(referencia.trim() ? { referencia: referencia.trim() } : {}),
+          medio: MEDIOS_SERVIDOR.includes(medio) ? medio : "Transferencia",
+          ...(MEDIOS_SERVIDOR.includes(medio)
+            ? referencia.trim()
+              ? { referencia: referencia.trim() }
+              : {}
+            : { referencia: `${medio}${referencia.trim() ? ` · ${referencia.trim()}` : ""}`.slice(0, 120) }),
           ...(comprobante ? { comprobante } : {}),
         }),
       );

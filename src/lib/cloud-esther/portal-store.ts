@@ -123,6 +123,8 @@ export type DatosPagoClinica = {
   /** Link de pago propio de la clínica (Mercado Pago, Stripe, etc.) */
   link: string;
   instrucciones: string;
+  /** Billeteras y medios del país (Nequi, Yape, SINPE Móvil, PIX, Bizum…): nombre y número o llave */
+  billeteras?: { nombre: string; dato: string }[];
 };
 
 /** «Ya pagué» que informó el paciente desde su portal: la clínica lo confirma o lo rechaza. */

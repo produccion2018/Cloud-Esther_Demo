@@ -838,7 +838,15 @@ type Cuenta = {
   pagado: number;
   movimientos: { id: number; fecha: string; tipo: string; concepto: string; medio: string; monto: number }[];
   informados: { id: string; fecha: string; monto: number; medio: string }[];
-  pagos: { titular: string; banco: string; cuenta: string; alias: string; link: string; instrucciones: string } | null;
+  pagos: {
+    titular: string;
+    banco: string;
+    cuenta: string;
+    alias: string;
+    link: string;
+    instrucciones: string;
+    billeteras?: { nombre: string; dato: string }[];
+  } | null;
 };
 
 function Pagos({ slug, token, yo }: { slug: string; token: string; yo: Yo }) {
@@ -900,7 +908,7 @@ function Pagos({ slug, token, yo }: { slug: string; token: string; yo: Yo }) {
     );
   const pendienteInformado = c.informados.reduce((a, x) => a + x.monto, 0);
   const dp = c.pagos;
-  const hayDatos = !!dp && !!(dp.alias || dp.cuenta || dp.link);
+  const hayDatos = !!dp && !!(dp.alias || dp.cuenta || dp.link || dp.billeteras?.length);
 
   return (
     <>
@@ -925,6 +933,21 @@ function Pagos({ slug, token, yo }: { slug: string; token: string; yo: Yo }) {
             <a href={dp!.link} target="_blank" rel="noreferrer" className={`${BOTON} mt-3`}>
               <Wallet className="size-4" /> Pagar online
             </a>
+          )}
+          {(dp!.billeteras ?? []).length > 0 && (
+            <div className="mt-3 space-y-2 rounded-2xl bg-[#f7f5ff] p-3 text-sm">
+              {(dp!.billeteras ?? []).map((b) => (
+                <div key={b.nombre + b.dato} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block text-[11px] text-[#8a83a3]">{b.nombre}</span>
+                    <span className="block break-all font-semibold">{b.dato}</span>
+                  </span>
+                  <button type="button" onClick={() => copiar(b.dato)} aria-label={`Copiar ${b.nombre}`} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6e1f5] bg-white text-[var(--marca)]">
+                    <Copy className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
           {(dp!.alias || dp!.cuenta) && (
             <div className="mt-3 space-y-2 rounded-2xl bg-[#f7f5ff] p-3 text-sm">

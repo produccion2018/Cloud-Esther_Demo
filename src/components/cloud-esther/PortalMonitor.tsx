@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSesion } from "@/lib/cloud-esther/auth-store";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
+import { Link } from "@tanstack/react-router";
+import { useCloudEsther } from "@/lib/cloud-esther/data";
+import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
+import { mediosDelPais, PAISES_MERCADO_PAGO } from "@/lib/cloud-esther/medios-pais";
 import { IconoWhatsApp } from "@/components/cloud-esther/IconoWhatsApp";
 import { telefonoInternacional } from "@/lib/clinica/whatsapp";
 import { ControlPortalPaciente } from "@/components/cloud-esther/portales/ControlPortalPaciente";
@@ -1172,7 +1176,7 @@ function DatosDePago({ onToast }: { onToast: (m: string) => void }) {
   const { config } = storePortal.usar();
   const d: DatosPagoClinica = { titular: "", banco: "", cuenta: "", alias: "", link: "", instrucciones: "", ...(config.datosPago ?? {}) };
   const set = (c: Partial<DatosPagoClinica>) => setPortal("config", (prev) => ({ ...prev, datosPago: { ...d, ...c } }));
-  const campo = (k: keyof DatosPagoClinica, l: string, ph: string) => (
+  const campo = (k: Exclude<keyof DatosPagoClinica, "billeteras">, l: string, ph: string) => (
     <label className="block">
       <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{l}</span>
       <input
@@ -1196,16 +1200,95 @@ function DatosDePago({ onToast }: { onToast: (m: string) => void }) {
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {campo("titular", "Titular", "Nombre o razón social")}
-        {campo("banco", "Banco o billetera", "Ej. Banco Nación, Mercado Pago")}
+        {campo("banco", "Banco", "Ej. el banco de la cuenta")}
         {campo("cuenta", "Número de cuenta", "CBU, CVU, IBAN, CLABE…")}
         {campo("alias", "Alias", "Ej. clinica.sonrisa")}
       </div>
-      {campo("link", "Tu link de pago (opcional)", "https://… (Mercado Pago, Stripe u otro)")}
+      <BilleterasDelPais billeteras={d.billeteras ?? []} onCambio={(billeteras) => set({ billeteras })} />
+      {campo("link", "Tu link de pago (opcional)", "https://… (el link de cobro de tu banco o billetera)")}
       {linkMal && <p className="text-[11px] text-rose-600">El link tiene que empezar con https://</p>}
       {campo("instrucciones", "Indicaciones (opcional)", "Ej. Mandanos el comprobante por WhatsApp")}
       <button type="button" className={BTN_SECUNDARIO} onClick={() => onToast("Datos de pago guardados")}>
         <Check className="size-3.5" /> Listo
       </button>
+    </div>
+  );
+}
+
+/* Las billeteras de cada país (Nequi, Yape, SINPE Móvil, Yappy, PIX, Bizum…): la clínica pone
+   su número o llave en las que usa y el paciente las ve con un botón para copiar. */
+function BilleterasDelPais({
+  billeteras,
+  onCambio,
+}: {
+  billeteras: { nombre: string; dato: string }[];
+  onCambio: (b: { nombre: string; dato: string }[]) => void;
+}) {
+  const real = useClinicaReal();
+  const { clinic } = useCloudEsther();
+  const settings = useClinicSettings(clinic);
+  const pais = (real?.sesion.clinica.pais || settings.datosClinica.pais || "AR").toUpperCase();
+  const medios = mediosDelPais(pais);
+  const nombresPais = new Set(medios.map((m) => m.nombre));
+  const otras = billeteras.filter((b) => !nombresPais.has(b.nombre));
+  const valor = (n: string) => billeteras.find((b) => b.nombre === n)?.dato ?? "";
+  const poner = (nombre: string, dato: string) => {
+    const resto = billeteras.filter((b) => b.nombre !== nombre);
+    onCambio(dato ? [...resto, { nombre, dato }] : resto);
+  };
+  const [nueva, setNueva] = useState({ nombre: "", dato: "" });
+  const INPUT_B = "h-9 w-full rounded-xl border border-primary/12 bg-white px-3 text-sm outline-none focus:border-primary/45";
+  return (
+    <div className="rounded-2xl border border-primary/10 bg-primary/[0.03] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Billeteras y pagos de tu país</p>
+      <p className="mb-2 text-[11px] text-muted-foreground">Completá solo las que usás. El paciente las ve con un botón para copiar.</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {medios.map((m) => (
+          <label key={m.nombre} className="block">
+            <span className="mb-1 block text-[11px] font-semibold text-foreground/80">
+              {m.nombre} <span className="font-normal text-muted-foreground">· {m.dato}</span>
+            </span>
+            <input value={valor(m.nombre)} onChange={(e) => poner(m.nombre, e.target.value)} placeholder={m.ejemplo} maxLength={120} className={INPUT_B} />
+          </label>
+        ))}
+        {otras.map((b) => (
+          <label key={b.nombre} className="block">
+            <span className="mb-1 flex items-center justify-between text-[11px] font-semibold text-foreground/80">
+              {b.nombre}
+              <button type="button" className="text-[11px] font-semibold text-rose-600" onClick={() => poner(b.nombre, "")}>
+                Quitar
+              </button>
+            </span>
+            <input value={b.dato} onChange={(e) => poner(b.nombre, e.target.value)} maxLength={120} className={INPUT_B} />
+          </label>
+        ))}
+      </div>
+      {billeteras.length < 8 && (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <input value={nueva.nombre} onChange={(e) => setNueva((n) => ({ ...n, nombre: e.target.value }))} placeholder="Otra billetera" maxLength={40} className={INPUT_B} />
+          <input value={nueva.dato} onChange={(e) => setNueva((n) => ({ ...n, dato: e.target.value }))} placeholder="Número o llave" maxLength={120} className={INPUT_B} />
+          <button
+            type="button"
+            className="col-span-2 h-9 rounded-xl sm:col-span-1 border border-primary/20 bg-white px-3 text-xs font-semibold text-primary disabled:opacity-50"
+            disabled={!nueva.nombre.trim() || !nueva.dato.trim()}
+            onClick={() => {
+              poner(nueva.nombre.trim(), nueva.dato.trim());
+              setNueva({ nombre: "", dato: "" });
+            }}
+          >
+            Agregar
+          </button>
+        </div>
+      )}
+      {PAISES_MERCADO_PAGO.includes(pais) && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Para cobrar online con Mercado Pago (se descuenta solo del saldo), conectá tu cuenta en{" "}
+          <Link to={"/demo/integraciones" as never} className="font-semibold text-primary hover:underline">
+            Integraciones
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }

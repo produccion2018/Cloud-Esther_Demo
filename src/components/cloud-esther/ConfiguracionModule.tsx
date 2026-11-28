@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AvisosEnEsteDispositivo, AvisosPorCorreo } from "@/components/cloud-esther/Notificaciones";
+import { ICONOS_INTEGRACION, useIntegracionesReales } from "@/components/cloud-esther/Integraciones";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import { useTenantActual } from "@/lib/cloud-esther/tenant-store";
 import { useEffect, useState } from "react";
@@ -25,15 +26,11 @@ import {
   LockKeyhole,
   CheckCircle2,
   Clock3,
-  Database,
   Image,
   Receipt,
   ClipboardList,
   UserRound,
-  Workflow,
-  CalendarCheck,
 } from "lucide-react";
-import { useIntegraciones } from "@/lib/cloud-esther/integraciones";
 import { nivelModulo, useConIA, type NivelModulo } from "@/lib/cloud-esther/niveles";
 
 import { MODULES, ModuleIcon, PLANS, availableIn, planLevel, useCloudEsther, type PlanId } from "@/lib/cloud-esther/data";
@@ -196,13 +193,6 @@ const DIRECTORIO_ITEMS = [
   },
 ];
 
-/* Íconos de los conectores de Integraciones (el estado real sale de integraciones.ts). */
-const ICONO_CONECTOR: Record<string, typeof PlugZap> = {
-  n8n: Workflow,
-  "google-calendar": CalendarCheck,
-  webhooks: PlugZap,
-  dicom: Database,
-};
 
 export function ConfiguracionModule({ onToast }: Props) {
   const { clinic, plan } = useCloudEsther();
@@ -329,7 +319,7 @@ export function ConfiguracionModule({ onToast }: Props) {
             <NotificacionesTab settings={settings} actualizar={actualizar} onToast={onToast} />
           )}
 
-          {tab === "integraciones" && <IntegracionesTab />}
+          {tab === "integraciones" && <IntegracionesTab irAMiPlan={() => setTab("miplan")} />}
 
           {tab === "seguridad" && (
             <SeguridadAuditoria
@@ -1084,61 +1074,88 @@ function NotificacionesTab({
 /*                              INTEGRACIONES                                 */
 /* -------------------------------------------------------------------------- */
 
-function IntegracionesTab() {
-  const { conectores } = useIntegraciones();
+function IntegracionesTab({ irAMiPlan }: { irAMiPlan: () => void }) {
+  const { catalogo, incluido, estadoReal, textoEstado, detalle } = useIntegracionesReales();
+  const delPlan = catalogo.filter(incluido);
+  const fuera = catalogo.length - delPlan.length;
+  const ORDEN = { conectado: 0, "sin-conectar": 1, demo: 2, "no-pais": 3, proximamente: 4 } as const;
+  const lista = [...delPlan].sort((x, y) => ORDEN[estadoReal(x)] - ORDEN[estadoReal(y)]);
+  const conectadas = delPlan.filter((c) => estadoReal(c) === "conectado").length;
+  const listas = delPlan.filter((c) => !["proximamente", "no-pais"].includes(estadoReal(c))).length;
+  const enDemo = delPlan.some((c) => estadoReal(c) === "demo");
   return (
     <div className="space-y-4">
-      <div className={`${CARD} p-5`}>
+      <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-5`}>
         <SectionHeader
           icon={PlugZap}
           title="Integraciones"
-          description="Estado real de los conectores de tu clínica. Se conectan y prueban desde el módulo Integraciones."
+          description={`El mismo estado que en el módulo Integraciones: ${listas} de ${delPlan.length} listas para usar en tu plan${enDemo ? " (en el demo se simulan)" : `, ${conectadas} conectadas`}.`}
         />
+        <Link
+          to={"/demo/integraciones" as never}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-2 text-sm font-semibold text-primary transition hover:bg-primary/[0.05]"
+        >
+          Ir a Integraciones <ChevronRight className="size-4" />
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {conectores.map((c) => {
-          const Icon = ICONO_CONECTOR[c.id] ?? PlugZap;
-          const conectado = c.estado === "Conectado";
-
+      <div data-movil="1col" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {lista.map((c) => {
+          const Icon = ICONOS_INTEGRACION[c.icon] ?? PlugZap;
+          const e = estadoReal(c);
+          const apagado = e === "proximamente" || e === "no-pais";
+          const badge =
+            e === "conectado"
+              ? "bg-emerald-50 text-emerald-700"
+              : e === "sin-conectar"
+                ? "bg-amber-50 text-amber-700"
+                : e === "demo"
+                  ? "bg-sky-50 text-sky-700"
+                  : "bg-muted text-muted-foreground";
+          const punto =
+            e === "conectado"
+              ? "bg-emerald-500"
+              : e === "sin-conectar"
+                ? "bg-amber-500"
+                : e === "demo"
+                  ? "bg-sky-500"
+                  : "bg-muted-foreground/50";
           return (
-            <div key={c.id} className={`${CARD} p-5`}>
+            <div key={c.id} className={`${CARD} flex flex-col p-5`}>
               <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-[0_8px_16px_-8px_rgba(124,58,237,0.6)]">
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-xl ${apagado ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}
+                >
                   <Icon className="size-5" />
                 </span>
-
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-display text-sm font-bold text-foreground">{c.nombre}</p>
-                  </div>
-
-                  <p className="mt-1 text-xs text-muted-foreground">{c.descripcion}</p>
+                  <p className="font-display text-sm font-bold text-foreground">{c.nombre}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detalle(c)}</p>
                 </div>
               </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
-                <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                    conectado
-                      ? "bg-emerald-500/10 text-emerald-600"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {c.estado}
+              <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold ${badge}`}>
+                  <span className={`size-1.5 rounded-full ${punto}`} />
+                  {textoEstado(c, e)}
                 </span>
-
-                <Link
-                  to={"/demo/integraciones" as never}
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  {conectado ? "Configurar" : "Conectar"}
-                </Link>
+                {!apagado && (
+                  <Link to={"/demo/integraciones" as never} className="text-xs font-semibold text-primary hover:underline">
+                    {e === "sin-conectar" ? "Conectar" : "Ver"}
+                  </Link>
+                )}
               </div>
             </div>
           );
         })}
       </div>
+      {fuera > 0 && (
+        <p className="text-center text-xs text-muted-foreground">
+          {fuera === 1 ? "Hay 1 integración más" : `Hay ${fuera} integraciones más`} en planes superiores.{" "}
+          <button type="button" className="font-semibold text-primary hover:underline" onClick={irAMiPlan}>
+            Ver Mi plan
+          </button>
+        </p>
+      )}
     </div>
   );
 }

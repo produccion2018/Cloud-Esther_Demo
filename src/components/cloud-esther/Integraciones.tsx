@@ -53,7 +53,7 @@ import {
    eventos) y una prueba de conexión. Disponibilidad por plan: Pro trae las básicas, Plus suma
    DICOM y Webhooks, Enterprise suma n8n. TODO backend: OAuth/credenciales cifradas por tenant. */
 
-const ICONOS: Record<string, typeof Plug> = {
+export const ICONOS_INTEGRACION: Record<string, typeof Plug> = {
   message: MessageSquare,
   calendar: CalendarDays,
   wallet: Wallet,
@@ -145,6 +145,56 @@ const DEFINICION: Record<string, Definicion> = {
   },
 };
 
+export type EstadoIntegracion = "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais";
+
+/** Estado REAL de cada integración (el mismo en el módulo Integraciones y en Configuración). */
+export function useIntegracionesReales() {
+  const { plan, clinic } = useCloudEsther();
+  const conN8n = useConN8n();
+  const real = useClinicaReal();
+  const estServ = useEstadoAutomatizaciones();
+  const settingsInt = useClinicSettings(clinic);
+  const [mpEstado, setMpEstado] = useState<EstadoPagosOnline | null>(null);
+  useEffect(() => {
+    if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
+  }, [real?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paisClinica = (real?.sesion.clinica.pais || mpEstado?.pais || settingsInt.datosClinica.pais || "AR").toUpperCase();
+  const conMp = PAISES_MERCADO_PAGO.includes(paisClinica);
+  const incluido = (c: Conector) => {
+    const d = DEFINICION[c.id];
+    if (c.id === "n8n") return conN8n;
+    return !d || planLevel(plan) >= planLevel(d.minPlan);
+  };
+  const estadoReal = (c: Conector): EstadoIntegracion => {
+    if (c.id === "google-calendar") return real ? "conectado" : "demo";
+    if (c.id === "webhooks") return real ? "conectado" : "demo";
+    if (c.id === "pasarela-pagos") {
+      if (!conMp) return "no-pais";
+      if (!real) return "demo";
+      return mpEstado?.conectado ? "conectado" : "sin-conectar";
+    }
+    if (DEFINICION[c.id]?.hoy !== "funciona") return "proximamente";
+    if (!real) return "demo";
+    if (c.id === "whatsapp") return estServ?.whatsapp.conectado ? "conectado" : "sin-conectar";
+    if (c.id === "n8n") return estServ?.n8n.eventosUrl ? "conectado" : "sin-conectar";
+    return "sin-conectar";
+  };
+  const textoEstado = (c: Conector, e: EstadoIntegracion = estadoReal(c)) =>
+    (c.id === "google-calendar" || c.id === "webhooks") && e === "conectado"
+      ? "Listo para usar"
+      : e === "conectado"
+        ? "Conectado"
+        : e === "sin-conectar"
+          ? "Sin conectar"
+          : e === "demo"
+            ? "En el demo se simula"
+            : e === "no-pais"
+              ? "No disponible en tu país"
+              : "Próximamente";
+  const detalle = (c: Conector) => DEFINICION[c.id]?.detalle ?? c.descripcion;
+  return { catalogo: DATOS_INICIALES, incluido, estadoReal, textoEstado, detalle, real, mpEstado, setMpEstado, paisClinica, conMp };
+}
+
 export default function Integraciones() {
   return (
     <CloudEstherProvider>
@@ -169,42 +219,11 @@ function IntegracionesInner() {
     setToast(m);
     window.setTimeout(() => setToast(null), 2600);
   };
-  const incluido = (c: Conector) => {
-    const d = DEFINICION[c.id];
-    if (c.id === "n8n") return conN8n;
-    return !d || planLevel(plan) >= planLevel(d.minPlan);
-  };
-  // Clínica real: WhatsApp Business y n8n muestran lo que confirmó el servidor (se configuran en
-  // Automatizaciones › Conexión, con las llaves cifradas en el servidor)
-  const real = useClinicaReal();
-  const estServ = useEstadoAutomatizaciones();
-  // Los que funcionan muestran su estado REAL (del servidor). En el demo se simulan.
-  // Cobro online: cada país cobra a su manera (Mercado Pago solo donde existe)
-  const settingsInt = useClinicSettings(useCloudEsther().clinic);
-  const [mpEstado, setMpEstado] = useState<EstadoPagosOnline | null>(null);
+  const { incluido, real, mpEstado, setMpEstado, paisClinica, estadoReal, textoEstado } = useIntegracionesReales();
   const [mpAbierto, setMpAbierto] = useState(false);
   const [calAbierto, setCalAbierto] = useState(false);
   const [whAbierto, setWhAbierto] = useState(false);
   const esAdmin = !real || real.rol === "admin";
-  useEffect(() => {
-    if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
-  }, [real?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
-  const paisClinica = (real?.sesion.clinica.pais || mpEstado?.pais || settingsInt.datosClinica.pais || "AR").toUpperCase();
-  const conMp = PAISES_MERCADO_PAGO.includes(paisClinica);
-  const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais" => {
-    if (c.id === "google-calendar") return real ? "conectado" : "demo";
-    if (c.id === "webhooks") return real ? "conectado" : "demo";
-    if (c.id === "pasarela-pagos") {
-      if (!conMp) return "no-pais";
-      if (!real) return "demo";
-      return mpEstado?.conectado ? "conectado" : "sin-conectar";
-    }
-    if (DEFINICION[c.id]?.hoy !== "funciona") return "proximamente";
-    if (!real) return "demo";
-    if (c.id === "whatsapp") return estServ?.whatsapp.conectado ? "conectado" : "sin-conectar";
-    if (c.id === "n8n") return estServ?.n8n.eventosUrl ? "conectado" : "sin-conectar";
-    return "sin-conectar";
-  };
   // Siempre el catálogo completo (lo guardado ya no decide qué se muestra)
   const vista = DATOS_INICIALES;
   // Datos que se habían cargado en conectores que no se usaban (incluidas claves): se borran
@@ -357,7 +376,7 @@ function IntegracionesInner() {
                 Number(["proximamente", "no-pais"].includes(estadoReal(b))),
             )
             .map((c) => {
-              const Icon = ICONOS[c.icon] ?? Plug;
+              const Icon = ICONOS_INTEGRACION[c.icon] ?? Plug;
               const def = DEFINICION[c.id];
               const e = estadoReal(c);
               const badge =
@@ -376,18 +395,7 @@ function IntegracionesInner() {
                     : e === "demo"
                       ? "bg-sky-500"
                       : "bg-muted-foreground/50";
-              const texto =
-                (c.id === "google-calendar" || c.id === "webhooks") && e === "conectado"
-                  ? "Listo para usar"
-                  : e === "conectado"
-                  ? "Conectado"
-                  : e === "sin-conectar"
-                    ? "Sin conectar"
-                    : e === "demo"
-                      ? "En el demo se simula"
-                      : e === "no-pais"
-                        ? "No disponible en tu país"
-                        : "Próximamente";
+              const texto = textoEstado(c, e);
               return (
                 <div
                   key={c.id}

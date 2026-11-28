@@ -39,6 +39,7 @@ import { useEstadoAutomatizaciones } from "@/lib/clinica/automatizaciones";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
 import { CalendarioCelular } from "@/components/cloud-esther/CalendarioCelular";
+import { WebhooksClinica } from "@/components/cloud-esther/WebhooksClinica";
 import { mediosDelPais, PAISES_MERCADO_PAGO } from "@/lib/cloud-esther/medios-pais";
 import {
   conectarPagosOnline,
@@ -138,8 +139,9 @@ const DEFINICION: Record<string, Definicion> = {
   },
   webhooks: {
     minPlan: "avanzada",
-    hoy: "proximamente",
-    detalle: "Avisarle a tu propio sistema cada turno, paciente o cobro nuevo.",
+    hoy: "funciona",
+    detalle:
+      "Tu propio sistema recibe un aviso firmado por cada turno, paciente o cobro nuevo. Para clínicas con sistema propio o programador.",
   },
 };
 
@@ -182,6 +184,7 @@ function IntegracionesInner() {
   const [mpEstado, setMpEstado] = useState<EstadoPagosOnline | null>(null);
   const [mpAbierto, setMpAbierto] = useState(false);
   const [calAbierto, setCalAbierto] = useState(false);
+  const [whAbierto, setWhAbierto] = useState(false);
   const esAdmin = !real || real.rol === "admin";
   useEffect(() => {
     if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
@@ -190,6 +193,7 @@ function IntegracionesInner() {
   const conMp = PAISES_MERCADO_PAGO.includes(paisClinica);
   const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais" => {
     if (c.id === "google-calendar") return real ? "conectado" : "demo";
+    if (c.id === "webhooks") return real ? "conectado" : "demo";
     if (c.id === "pasarela-pagos") {
       if (!conMp) return "no-pais";
       if (!real) return "demo";
@@ -373,7 +377,7 @@ function IntegracionesInner() {
                       ? "bg-sky-500"
                       : "bg-muted-foreground/50";
               const texto =
-                c.id === "google-calendar" && e === "conectado"
+                (c.id === "google-calendar" || c.id === "webhooks") && e === "conectado"
                   ? "Listo para usar"
                   : e === "conectado"
                   ? "Conectado"
@@ -409,6 +413,11 @@ function IntegracionesInner() {
                   {c.id === "google-calendar" && (
                     <button type="button" className="btn-ce mt-3 justify-center" onClick={() => setCalAbierto(true)}>
                       <CalendarDays className="size-4" /> {esAdmin && real ? "Calendarios del equipo" : "Mi calendario"}
+                    </button>
+                  )}
+                  {c.id === "webhooks" && esAdmin && (
+                    <button type="button" className="btn-ce mt-3 justify-center" onClick={() => setWhAbierto(true)}>
+                      <Settings2 className="size-4" /> Configurar webhooks
                     </button>
                   )}
                   {c.id === "pasarela-pagos" && e === "no-pais" && (
@@ -504,6 +513,7 @@ function IntegracionesInner() {
       </div>
 
       {calAbierto && <CalendarioCelular onClose={() => setCalAbierto(false)} onToast={aviso} />}
+      {whAbierto && <WebhooksClinica onClose={() => setWhAbierto(false)} onToast={aviso} />}
       {mpAbierto && (
         <ConectarMercadoPago
           estado={mpEstado}

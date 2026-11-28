@@ -422,6 +422,19 @@ export const crearCalendario = (slug: string, miembro?: string) =>
   http<{ url: string }>(slug, "POST", "/calendario/enlace", miembro ? { miembro } : {});
 export const apagarCalendario = (slug: string, miembro?: string) =>
   http<{ ok: true }>(slug, "DELETE", `/calendario/enlace${qMiembro(miembro)}`);
+
+/* Webhooks de la clínica (Plus y Enterprise; solo el Administrador) */
+export type EnvioWebhook = { evento: string; id: string; intento: number; codigo: number; ok: boolean; ms: number; fecha: string };
+export type Webhook = { id: string; url: string; eventos: string[]; activo: boolean; creado: string; envios: EnvioWebhook[] };
+export const verWebhooks = (slug: string) => http<{ eventos: string[]; webhooks: Webhook[] }>(slug, "GET", "/webhooks");
+export const crearWebhook = (slug: string, url: string, eventos: string[]) =>
+  http<{ id: string; secreto: string }>(slug, "POST", "/webhooks", { url, eventos });
+export const cambiarWebhook = (slug: string, id: string, cambio: { activo?: boolean; eventos?: string[] }) =>
+  http<{ ok: true }>(slug, "PATCH", `/webhooks/${id}`, cambio);
+export const borrarWebhook = (slug: string, id: string) => http<{ ok: true }>(slug, "DELETE", `/webhooks/${id}`);
+export const probarWebhook = (slug: string, id: string) =>
+  http<{ ok: boolean; codigo: number; ms: number }>(slug, "POST", `/webhooks/${id}/probar`);
+export const secretoWebhook = (slug: string, id: string) => http<{ secreto: string }>(slug, "POST", `/webhooks/${id}/secreto`);
 export type MisLicencias = {
   miembroId: string;
   solicitudes: { id: string; tipo: string; desde: string; hasta: string; motivo: string; estado: "Pendiente" | "Aprobada" | "Rechazada"; respuesta: string; creada: string }[];

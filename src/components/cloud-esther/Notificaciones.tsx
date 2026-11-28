@@ -61,7 +61,7 @@ import {
   type PreferenciaCategoria,
   type PrioridadNotif,
 } from "@/lib/cloud-esther/notificaciones-store";
-import { useNotificaciones, type Notif } from "@/components/cloud-esther/useNotificaciones";
+import { quienSoyEnAvisos, useNotificaciones, type Notif } from "@/components/cloud-esther/useNotificaciones";
 import { normalizarBusqueda } from "@/lib/utils";
 import { Seleccion } from "@/components/ui/seleccion";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
@@ -73,7 +73,10 @@ import {
   desactivarAvisos,
   estadoAvisos,
   probarAvisos,
+  verAvisosCorreo,
+  guardarAvisosCorreo,
   type EstadoAvisos,
+  type EstadoCorreo,
   type TipoAviso,
 } from "@/lib/clinica/push-clinica";
 
@@ -447,7 +450,10 @@ function NotificacionesInner() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
-  useEffect(() => setMontado(true), []);
+  useEffect(() => {
+    setMontado(true);
+    if (typeof window !== "undefined" && window.location.hash === "#preferencias") setSeccion("preferencias");
+  }, []);
 
   const onToast = (msg: string) => {
     setToast(msg);
@@ -1972,7 +1978,7 @@ function SiNadieLaAtiende({ onToast }: { onToast: (m: string) => void }) {
 }
 
 /* ───────────── Avisos en este dispositivo (push: aunque la app esté cerrada) ───────────── */
-function AvisosEnEsteDispositivo({ onToast }: { onToast: (m: string) => void }) {
+export function AvisosEnEsteDispositivo({ onToast }: { onToast: (m: string) => void }) {
   const real = useClinicaReal();
   const [estado, setEstado] = useState<EstadoAvisos | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -2079,9 +2085,84 @@ function AvisosEnEsteDispositivo({ onToast }: { onToast: (m: string) => void }) 
   );
 }
 
+export function AvisosPorCorreo({ onToast }: { onToast: (m: string) => void }) {
+  const real = useClinicaReal();
+  const [estado, setEstado] = useState<EstadoCorreo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const esAdmin = !real || real.rol === "admin";
+  const tiposVisibles = TIPOS_AVISO.filter((t) => t.id !== "urgentes" || esAdmin);
+  useEffect(() => {
+    verAvisosCorreo()
+      .then(setEstado)
+      .catch(() => setEstado(null));
+  }, []);
+  if (!estado) return null;
+  const cambiar = (id: TipoAviso, on: boolean) => {
+    const tipos = on ? [...new Set([...estado.tipos, id])] : estado.tipos.filter((t) => t !== id);
+    const antes = estado;
+    setEstado({ ...estado, tipos });
+    setError(null);
+    guardarAvisosCorreo(tipos)
+      .then((r) => {
+        setEstado(r);
+        onToast(on ? "Listo, te va a llegar por correo" : "Listo, ya no te llega por correo");
+      })
+      .catch((e: unknown) => {
+        setEstado(antes);
+        setError(e instanceof Error ? e.message : "No se pudo guardar.");
+      });
+  };
+  return (
+    <div className="card-grad space-y-3 p-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${estado.tipos.length ? "bg-emerald-500/12 text-emerald-600" : "bg-primary/10 text-primary"}`}>
+          <Mail className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold">Avisos por correo</p>
+          <p className="text-xs text-muted-foreground">
+            {estado.email ? `Te llegan a ${estado.email}. ` : ""}Elegí cuáles querés recibir también por correo. Es solo para vos.
+          </p>
+        </div>
+      </div>
+      {estado.correo === "apagado" && (
+        <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
+          El correo de Cloud Esther todavía no está encendido para tu clínica: tu elección queda guardada y empieza a llegar apenas se encienda.
+        </p>
+      )}
+      {estado.correo === "prueba" && !real && (
+        <p className="rounded-xl bg-primary/[0.05] px-3 py-2 text-xs text-muted-foreground">En el demo no se envían correos: tu elección queda guardada en este navegador.</p>
+      )}
+      {error && <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
+      <div data-movil="1col" className="grid gap-2 sm:grid-cols-2">
+        {tiposVisibles.map((t) => (
+          <label key={t.id} className="flex items-center justify-between gap-3 rounded-xl border border-primary/10 bg-white/70 px-3 py-2.5">
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold">{t.label}</span>
+              <span className="block text-[11px] text-muted-foreground">{t.detalle}</span>
+            </span>
+            <Interruptor activo={estado.tipos.includes(t.id)} onChange={(v) => cambiar(t.id, v)} etiqueta={`Correo: ${t.label}`} />
+          </label>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">Igual que en el celular, el correo dice qué pasó y te lleva a la pantalla justa, sin datos de pacientes.</p>
+    </div>
+  );
+}
+
 function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
   const { preferencias } = storeNotificaciones.usar();
   const { tiene } = useNotificaciones();
+  const real = useClinicaReal();
+  const esAdmin = !real || real.rol === "admin";
+  const yo = quienSoyEnAvisos();
+  const misOcultas = preferencias.ocultasPorPersona?.[yo] ?? [];
+  const setParaMi = (c: CategoriaNotif, ver: boolean) =>
+    setPref((p) => {
+      const actuales = p.ocultasPorPersona?.[yo] ?? [];
+      const nuevas = ver ? actuales.filter((x) => x !== c) : [...new Set([...actuales, c])];
+      return { ...p, ocultasPorPersona: { ...(p.ocultasPorPersona ?? {}), [yo]: nuevas } };
+    });
   const setPref = (fn: (p: typeof preferencias) => typeof preferencias) =>
     setNotificaciones("preferencias", fn);
   const setCat = (c: CategoriaNotif, cambio: Partial<PreferenciaCategoria>) =>
@@ -2110,7 +2191,7 @@ function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
       <EncabezadoSeccion
         icon={Settings2}
         titulo="Preferencias de aviso"
-        descripcion="Elegí qué alertas querés recibir y por dónde."
+        descripcion="Cada persona elige qué avisos recibe y por dónde: en la app, en el celular o por correo."
       >
         <button
           className={BTN_SECUNDARIO}
@@ -2126,18 +2207,22 @@ function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
 
       <AvisosEnEsteDispositivo onToast={onToast} />
 
+      <AvisosPorCorreo onToast={onToast} />
+
       <SiNadieLaAtiende onToast={onToast} />
 
       <div className="card-grad overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <p className="border-b border-primary/[0.07] px-4 py-2.5 text-xs text-muted-foreground">
+            <b className="text-foreground">Avisos en la app.</b> «Para la clínica» lo decide el Administrador y vale para todos; «Para mí» lo
+            elige cada uno y no cambia lo que ven los demás.
+          </p>
+          <table className="w-full min-w-[420px] text-left text-sm">
             <thead className="bg-primary/[0.04] text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Área</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Activa</th>
-                <th className="px-3 py-2.5 text-center font-semibold">En la app</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Correo</th>
-                <th className="px-3 py-2.5 text-center font-semibold">WhatsApp</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Para la clínica</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Para mí</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-primary/[0.07]">
@@ -2163,23 +2248,33 @@ function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
                         </div>
                       </div>
                     </td>
-                    {(["activa", "app", "email", "whatsapp"] as const).map((k) => (
-                      <td key={k} className="px-3 py-2 text-center">
-                        <span className="inline-flex">
-                          <Interruptor
-                            etiqueta={`${c}: ${k}`}
-                            activo={pref[k] && (k === "activa" || pref.activa)}
-                            onChange={(v) => {
-                              if (fueraDelPlan)
-                                return onToast("Esta área no está incluida en tu plan");
-                              if (k !== "activa" && !pref.activa)
-                                return onToast(`Primero activá las alertas de ${c}`);
-                              setCat(c, { [k]: v });
-                            }}
-                          />
-                        </span>
-                      </td>
-                    ))}
+                    <td className="px-3 py-2 text-center">
+                      <span className="inline-flex">
+                        <Interruptor
+                          etiqueta={`${c}: para la clínica`}
+                          activo={pref.activa && pref.app}
+                          onChange={(v) => {
+                            if (fueraDelPlan) return onToast("Esta área no está incluida en tu plan");
+                            if (!esAdmin) return onToast("Esto lo decide el Administrador de la clínica");
+                            setCat(c, { activa: v, app: v });
+                          }}
+                        />
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <span className="inline-flex">
+                        <Interruptor
+                          etiqueta={`${c}: para mí`}
+                          activo={pref.activa && pref.app && !misOcultas.includes(c)}
+                          onChange={(v) => {
+                            if (fueraDelPlan) return onToast("Esta área no está incluida en tu plan");
+                            if (!pref.activa || !pref.app) return onToast(`La clínica tiene apagados los avisos de ${c}`);
+                            setParaMi(c, v);
+                            onToast(v ? `Vas a ver los avisos de ${c}` : `Listo, no vas a ver los avisos de ${c}`);
+                          }}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
@@ -2204,8 +2299,8 @@ function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
           </p>
           <p className="text-xs text-muted-foreground">
             Cada mañana, a cada persona: sus turnos del día y sus tareas (las de hoy y las vencidas). Aparece en
-            Notificaciones y en el celular de quien activó «Tu día». Desde Plus, también por WhatsApp (flujo «Resumen del día
-            para el equipo» en Automatizaciones). Por correo, cuando esté el dominio.
+            Notificaciones, en el celular y en el correo de quien activó «Tu día». Desde Plus, también por WhatsApp (flujo
+            «Resumen del día para el equipo» en Automatizaciones).
           </p>
           <Field label="Desde qué hora">
             <input
@@ -2236,7 +2331,7 @@ function PreferenciasSec({ onToast }: { onToast: (m: string) => void }) {
             />
           </p>
           <p className="text-xs text-muted-foreground">
-            En este horario no llegan avisos por correo ni WhatsApp (salvo urgentes).
+            En este horario no suena el aviso de urgentes en esta pantalla.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Desde">

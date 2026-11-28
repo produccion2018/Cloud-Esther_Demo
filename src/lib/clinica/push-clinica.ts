@@ -1,6 +1,11 @@
 import { pedirAClinica } from "@/lib/clinica/api";
 import { clinicaReal } from "@/lib/clinica/modo-clinica";
-import { activarPushEnEsteDispositivo, desactivarPushLocal, pushDeEsteDispositivo, pushSoportado } from "@/lib/pwa";
+import {
+  activarPushEnEsteDispositivo,
+  desactivarPushLocal,
+  pushDeEsteDispositivo,
+  pushSoportado,
+} from "@/lib/pwa";
 
 /* Ubicación: src/lib/clinica/push-clinica.ts
    AVISOS EN EL CELULAR / COMPU para el equipo de la clínica (aunque la app esté cerrada).
@@ -36,29 +41,56 @@ export async function estadoAvisos(): Promise<EstadoAvisos> {
   const permiso = soportado ? Notification.permission : "no";
   const sub = soportado ? await pushDeEsteDispositivo().catch(() => null) : null;
   const real = clinicaReal();
-  if (!real) return { soportado, disponible: true, activo: permiso === "granted" && !!localStorage.getItem("ce:avisos-demo"), tipos: TODOS, permiso };
-  const r = await pedirAClinica<{ disponible: boolean; esteDispositivo: { tipos: TipoAviso[] } | null }>(
-    real.slug,
-    "GET",
-    `/push${sub ? `?endpoint=${encodeURIComponent(sub.endpoint)}` : ""}`,
-  );
-  return { soportado, disponible: r.disponible, activo: !!(sub && r.esteDispositivo), tipos: r.esteDispositivo?.tipos ?? TODOS, permiso };
+  if (!real)
+    return {
+      soportado,
+      disponible: true,
+      activo: permiso === "granted" && !!localStorage.getItem("ce:avisos-demo"),
+      tipos: TODOS,
+      permiso,
+    };
+  const r = await pedirAClinica<{
+    disponible: boolean;
+    esteDispositivo: { tipos: TipoAviso[] } | null;
+  }>(real.slug, "GET", `/push${sub ? `?endpoint=${encodeURIComponent(sub.endpoint)}` : ""}`);
+  return {
+    soportado,
+    disponible: r.disponible,
+    activo: !!(sub && r.esteDispositivo),
+    tipos: r.esteDispositivo?.tipos ?? TODOS,
+    permiso,
+  };
 }
 
 export async function activarAvisos(tipos: TipoAviso[]): Promise<void> {
   const real = clinicaReal();
   if (!real) {
     // Demo: solo se pide el permiso del navegador para poder mostrar la prueba
-    if (!pushSoportado()) throw new Error("Este navegador no permite avisos. En iPhone, primero instalá la app (Compartir → Agregar a inicio).");
+    if (!pushSoportado())
+      throw new Error(
+        "Este navegador no permite avisos. En iPhone, primero instalá la app (Compartir → Agregar a inicio).",
+      );
     const p = await Notification.requestPermission();
-    if (p !== "granted") throw new Error("No diste permiso para los avisos. Podés activarlo en la configuración del navegador.");
+    if (p !== "granted")
+      throw new Error(
+        "No diste permiso para los avisos. Podés activarlo en la configuración del navegador.",
+      );
     localStorage.setItem("ce:avisos-demo", "1");
     return;
   }
-  const estado = await pedirAClinica<{ disponible: boolean; clavePublica: string | null }>(real.slug, "GET", "/push");
-  if (!estado.disponible || !estado.clavePublica) throw new Error("Los avisos en el celular todavía no están activados en el servidor.");
+  const estado = await pedirAClinica<{ disponible: boolean; clavePublica: string | null }>(
+    real.slug,
+    "GET",
+    "/push",
+  );
+  if (!estado.disponible || !estado.clavePublica)
+    throw new Error("Los avisos en el celular todavía no están activados en el servidor.");
   const sub = await activarPushEnEsteDispositivo(estado.clavePublica);
-  await pedirAClinica(real.slug, "POST", "/push", { endpoint: sub.endpoint, keys: sub.keys, tipos });
+  await pedirAClinica(real.slug, "POST", "/push", {
+    endpoint: sub.endpoint,
+    keys: sub.keys,
+    tipos,
+  });
 }
 
 /** Cambia qué recibe este dispositivo (ya activado). */
@@ -85,7 +117,10 @@ export async function probarAvisos(): Promise<void> {
   const real = clinicaReal();
   if (real) {
     const r = await pedirAClinica<{ enviados: number }>(real.slug, "POST", "/push/probar", {});
-    if (!r.enviados) throw new Error("No llegó a ningún dispositivo. Activá los avisos en este dispositivo primero.");
+    if (!r.enviados)
+      throw new Error(
+        "No llegó a ningún dispositivo. Activá los avisos en este dispositivo primero.",
+      );
     return;
   }
   // Demo: el aviso se muestra desde este navegador (igual que llega uno real)
@@ -99,6 +134,41 @@ export async function probarAvisos(): Promise<void> {
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     tag: "prueba",
-    data: { url: "/demo/comunicacion-interna", prefijo: "/demo", abrir: "/demo/comunicacion-interna" },
+    data: {
+      url: "/demo/comunicacion-interna",
+      prefijo: "/demo",
+      abrir: "/demo/comunicacion-interna",
+    },
   });
+}
+
+/* ───────────── AVISOS POR CORREO (cada persona elige cuáles) ───────────── */
+export type EstadoCorreo = {
+  tipos: TipoAviso[];
+  correo: "listo" | "prueba" | "apagado";
+  email: string;
+};
+const CLAVE_DEMO_CORREO = "ce:avisos-correo-demo";
+
+export async function verAvisosCorreo(): Promise<EstadoCorreo> {
+  const real = clinicaReal();
+  if (!real) {
+    let tipos: TipoAviso[] = [];
+    try {
+      tipos = JSON.parse(localStorage.getItem(CLAVE_DEMO_CORREO) ?? "[]") as TipoAviso[];
+    } catch {
+      tipos = [];
+    }
+    return { tipos, correo: "prueba", email: "" };
+  }
+  return pedirAClinica<EstadoCorreo>(real.slug, "GET", "/avisos/correo");
+}
+
+export async function guardarAvisosCorreo(tipos: TipoAviso[]): Promise<EstadoCorreo> {
+  const real = clinicaReal();
+  if (!real) {
+    localStorage.setItem(CLAVE_DEMO_CORREO, JSON.stringify(tipos));
+    return { tipos, correo: "prueba", email: "" };
+  }
+  return pedirAClinica<EstadoCorreo>(real.slug, "PUT", "/avisos/correo", { tipos });
 }

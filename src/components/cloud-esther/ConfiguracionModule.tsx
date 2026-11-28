@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { AvisosEnEsteDispositivo, AvisosPorCorreo } from "@/components/cloud-esther/Notificaciones";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import { useTenantActual } from "@/lib/cloud-esther/tenant-store";
 import { useEffect, useState } from "react";
@@ -13,7 +14,6 @@ import {
   Type,
   Users,
   FolderOpen,
-  Activity,
   FileClock,
   PlugZap,
   Building2,
@@ -25,18 +25,13 @@ import {
   LockKeyhole,
   CheckCircle2,
   Clock3,
-  Shield,
   Database,
   Image,
   Receipt,
   ClipboardList,
   UserRound,
-  CalendarDays,
-  Mail,
-  Smartphone,
   Workflow,
   CalendarCheck,
-  Sun,
 } from "lucide-react";
 import { useIntegraciones } from "@/lib/cloud-esther/integraciones";
 import { nivelModulo, useConIA, type NivelModulo } from "@/lib/cloud-esther/niveles";
@@ -1061,8 +1056,6 @@ function AparienciaTab({
 /* -------------------------------------------------------------------------- */
 
 function NotificacionesTab({
-  settings,
-  actualizar,
   onToast,
 }: {
   settings: ClinicSettings;
@@ -1070,73 +1063,19 @@ function NotificacionesTab({
   onToast: (msg: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div className={`${CARD} p-5`}>
+    <div className="space-y-4">
+      <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-5`}>
         <SectionHeader
           icon={Bell}
-          title="Notificaciones"
-          description="Controlá qué avisos querés recibir dentro de la plataforma."
+          title="Tus avisos"
+          description="Cada persona elige qué avisos recibe y por dónde. Lo que elegís acá es solo para vos."
         />
-
-        <div className="mt-4 divide-y divide-border/60">
-          <FilaSwitch
-            icon={Bell}
-            titulo="Notificaciones generales"
-            descripcion="Avisos de turnos, vencimientos y novedades."
-            checked={settings.notificationsEnabled}
-            onChange={(value) => actualizar("notificationsEnabled", value)}
-          />
-
-          <FilaVisual
-            icon={CalendarDays}
-            title="Recordatorios de turnos"
-            description="Recordatorios relacionados con la agenda."
-            onToast={onToast}
-          />
-
-          <FilaVisual
-            icon={Mail}
-            title="Avisos por correo"
-            description="Preparado para conectar las preferencias de email."
-            onToast={onToast}
-          />
-
-          <FilaVisual
-            icon={Smartphone}
-            title="Avisos móviles"
-            description="Preparado para notificaciones en dispositivos."
-            onToast={onToast}
-          />
-        </div>
+        <Link to={"/demo/notificaciones" as never} hash="preferencias" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-2 text-sm font-semibold text-primary transition hover:bg-primary/[0.05]">
+          Qué ves en la app <ChevronRight className="size-4" />
+        </Link>
       </div>
-
-      <div className={`${CARD} p-5`}>
-        <SectionHeader
-          icon={Sun}
-          title="Preferencias de avisos"
-          description="Configuración visual de tus notificaciones."
-        />
-
-        <div className="mt-5 space-y-3">
-          <PreferenceBox
-            icon={CalendarCheck}
-            title="Agenda"
-            description="Turnos nuevos, cambios y cancelaciones."
-          />
-
-          <PreferenceBox
-            icon={Shield}
-            title="Seguridad"
-            description="Alertas de acceso y cambios importantes."
-          />
-
-          <PreferenceBox
-            icon={Activity}
-            title="Actividad"
-            description="Resumen de novedades de la clínica."
-          />
-        </div>
-      </div>
+      <AvisosEnEsteDispositivo onToast={onToast} />
+      <AvisosPorCorreo onToast={onToast} />
     </div>
   );
 }
@@ -1264,39 +1203,6 @@ function FilaSwitch({
   );
 }
 
-function FilaVisual({
-  icon: Icon,
-  title,
-  description,
-  onToast,
-}: {
-  icon: typeof Settings;
-  title: string;
-  description: string;
-  onToast: (msg: string) => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onToast(title)}
-      className="flex w-full items-center justify-between gap-4 py-4 text-left"
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-[0_8px_16px_-8px_rgba(124,58,237,0.6)]">
-          <Icon className="size-4" />
-        </span>
-
-        <div>
-          <p className="text-sm font-semibold text-foreground">{title}</p>
-
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
-        </div>
-      </div>
-
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
 
 const CAMPO =
   "h-11 w-full rounded-lg border border-border/70 bg-background px-3 text-base text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 sm:h-9 sm:text-xs";
@@ -1381,29 +1287,6 @@ function ActividadRow({
   );
 }
 
-function PreferenceBox({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: typeof Settings;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className={`${INNER_CARD} flex items-center gap-3 p-3.5`}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-[0_8px_16px_-8px_rgba(124,58,237,0.6)]">
-        <Icon className="size-4" />
-      </span>
-
-      <div>
-        <p className="text-xs font-bold text-foreground">{title}</p>
-
-        <p className="mt-0.5 text-[11px] text-muted-foreground">{description}</p>
-      </div>
-    </div>
-  );
-}
 
 function InfoBanner({
   icon: Icon,

@@ -62,7 +62,7 @@ import { DialogoCompraModulo } from "@/components/cloud-esther/facturacion/Dialo
 import { usePrecioTexto } from "@/components/cloud-esther/facturacion/ModulosAdicionales";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { useNotificaciones } from "@/components/cloud-esther/useNotificaciones";
+import { useNotificaciones, useSonidoDeUrgentes } from "@/components/cloud-esther/useNotificaciones";
 import { buildSidebarPalette } from "@/lib/cloud-esther/sidebar-paleta";
 import { EstherBriefing } from "@/components/cloud-esther/esther-ai/EstherBriefing";
 import { AyudaEsther } from "@/components/cloud-esther/esther-ai/AyudaEsther";
@@ -1339,6 +1339,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [montadoShell, setMontadoShell] = useState(false);
   useEffect(() => setMontadoShell(true), []);
   // Sedes y nombres del equipo siempre con mayúscula inicial (arregla lo ya guardado una vez)
+  useSonidoDeUrgentes(montadoShell);
   useMayusculaEnNombres(clinic, montadoShell && (!real || real.rol === "admin") && !real?.sesion.soporte, !!real);
   // Clínica real: odontograma, radiografías y configuración llegan del servidor antes de mostrarse
   const almacenListo = useAlmacenClinicoListo();

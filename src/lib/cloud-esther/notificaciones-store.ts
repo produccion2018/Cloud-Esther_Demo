@@ -212,6 +212,8 @@ export type Preferencias = {
   resumenDiario: { activo: boolean; hora: string };
   noMolestar: { activo: boolean; desde: string; hasta: string };
   sonido: boolean;
+  /** Lo que cada persona NO quiere ver en la app (por usuario): áreas apagadas solo para ella */
+  ocultasPorPersona?: Record<string, CategoriaNotif[]>;
 };
 
 export type EventoNotif = {

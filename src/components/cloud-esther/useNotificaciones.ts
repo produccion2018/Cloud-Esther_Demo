@@ -1,4 +1,9 @@
+import { useEffect, useRef } from "react";
 import { MODULES, availableIn, useCloudEsther } from "@/lib/cloud-esther/data";
+import { clinicaReal } from "@/lib/clinica/modo-clinica";
+
+/** Quién es para las preferencias de avisos (su usuario; en el demo, «demo») */
+export const quienSoyEnAvisos = () => clinicaReal()?.sesion.usuario.id ?? "demo";
 import { storeAgenda } from "@/lib/cloud-esther/agenda-store";
 import { storeComunicacion } from "@/lib/cloud-esther/comunicacion-store";
 import { usePacientes } from "@/lib/cloud-esther/pacientes";
@@ -69,6 +74,8 @@ const MODULO_DE_CATEGORIA: Partial<Record<CategoriaNotif, string>> = {
 export function useNotificaciones() {
   const { plan } = useCloudEsther();
   const { manuales, estados, preferencias } = storeNotificaciones.usar();
+  // Áreas que ESTA persona apagó para ella (cada uno elige qué ve en la app)
+  const misOcultas = new Set(preferencias.ocultasPorPersona?.[quienSoyEnAvisos()] ?? []);
   const { turnos, espera, tareas } = storeAgenda.usar();
   const inventario = storeInventario.usar();
   storeRRHH.usar(); // recalcula las alertas de RRHH cuando cambian legajos o solicitudes
@@ -457,7 +464,8 @@ export function useNotificaciones() {
     const modulo = MODULO_DE_CATEGORIA[n.categoria];
     if (n.origen === "auto" && modulo && !tiene(modulo)) return false;
     const pref = preferencias.categorias[n.categoria];
-    if (n.origen === "auto" && (!pref.activa || !pref.app)) return false;
+    if (n.origen === "auto" && (!pref.activa || !pref.app || misOcultas.has(n.categoria)))
+      return false;
     return !n.estado.oculta;
   });
 
@@ -470,4 +478,58 @@ export function useNotificaciones() {
   const sinLeer = visibles.filter((n) => !n.estado.leida && !n.estado.completada).length;
 
   return { notificaciones: visibles, pospuestas, sinLeer, tiene };
+}
+
+/* Sonido y «No molestar» de verdad: con la app abierta, cuando aparece un aviso urgente
+   nuevo suena un pitido corto (si la persona dejó el sonido prendido y no está en su horario de silencio). */
+function enHorarioDeSilencio(desde: string, hasta: string, ahora = new Date()): boolean {
+  const min = ahora.getHours() * 60 + ahora.getMinutes();
+  const aMin = (h: string) => {
+    const [a, b] = h.split(":").map(Number);
+    return (a ?? 0) * 60 + (b ?? 0);
+  };
+  const d = aMin(desde);
+  const h = aMin(hasta);
+  return d <= h ? min >= d && min < h : min >= d || min < h;
+}
+
+function pitidoCorto() {
+  try {
+    const ctx = new AudioContext();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.35);
+  } catch {
+    /* sin audio disponible */
+  }
+}
+
+export function useSonidoDeUrgentes(activo: boolean) {
+  const { notificaciones } = useNotificaciones();
+  const { preferencias } = storeNotificaciones.usar();
+  const vistos = useRef<Set<string> | null>(null);
+  const urgentes = notificaciones
+    .filter((n) => n.prioridad === "Urgente" && !n.estado.leida && !n.estado.completada)
+    .map((n) => n.id);
+  const clave = urgentes.join("|");
+  useEffect(() => {
+    if (!activo) return;
+    // La primera vez solo anota lo que ya había: suena por lo NUEVO
+    if (!vistos.current) {
+      vistos.current = new Set(urgentes);
+      return;
+    }
+    const nuevos = urgentes.filter((id) => !vistos.current!.has(id));
+    for (const id of urgentes) vistos.current.add(id);
+    if (!nuevos.length || !preferencias.sonido) return;
+    const nm = preferencias.noMolestar;
+    if (nm.activo && enHorarioDeSilencio(nm.desde, nm.hasta)) return;
+    pitidoCorto();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, activo]);
 }

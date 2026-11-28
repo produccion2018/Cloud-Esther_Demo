@@ -37,6 +37,13 @@ import {
 import { useConN8n } from "@/lib/cloud-esther/n8n-acceso";
 import { useEstadoAutomatizaciones } from "@/lib/clinica/automatizaciones";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
+import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
+import {
+  conectarPagosOnline,
+  desconectarPagosOnline,
+  verPagosOnline,
+  type EstadoPagosOnline,
+} from "@/lib/clinica/api";
 
 /* Ubicación: src/components/cloud-esther/Integraciones.tsx
    Conectores externos por empresa. Cada uno tiene su configuración (credenciales, cuenta,
@@ -93,15 +100,9 @@ const DEFINICION: Record<string, Definicion> = {
   },
   "pasarela-pagos": {
     minPlan: "profesional",
-    hoy: "proximamente",
+    hoy: "funciona",
     detalle:
-      "Cobros online con link de pago (Mercado Pago) que entran solos a la cuenta corriente.",
-    mientras: {
-      texto:
-        "Hoy podés mandar el enlace «Ya pagué»: el paciente sube su comprobante y vos lo confirmás.",
-      to: "/demo/facturacion",
-      label: "Ir a Facturación",
-    },
+      "Tus pacientes pagan su saldo online con Mercado Pago desde su enlace de pago. Entra solo a su cuenta corriente y la plata va directo a tu cuenta.",
   },
   "facturacion-electronica": {
     minPlan: "profesional",
@@ -173,7 +174,22 @@ function IntegracionesInner() {
   const real = useClinicaReal();
   const estServ = useEstadoAutomatizaciones();
   // Los que funcionan muestran su estado REAL (del servidor). En el demo se simulan.
-  const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" => {
+  // Cobro online: cada país cobra a su manera (Mercado Pago solo donde existe)
+  const settingsInt = useClinicSettings(useCloudEsther().clinic);
+  const [mpEstado, setMpEstado] = useState<EstadoPagosOnline | null>(null);
+  const [mpAbierto, setMpAbierto] = useState(false);
+  const esAdmin = !real || real.rol === "admin";
+  useEffect(() => {
+    if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
+  }, [real?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paisClinica = (real?.sesion.clinica.pais || mpEstado?.pais || settingsInt.datosClinica.pais || "AR").toUpperCase();
+  const conMp = PAISES_MP.includes(paisClinica);
+  const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais" => {
+    if (c.id === "pasarela-pagos") {
+      if (!conMp) return "no-pais";
+      if (!real) return "demo";
+      return mpEstado?.conectado ? "conectado" : "sin-conectar";
+    }
     if (DEFINICION[c.id]?.hoy !== "funciona") return "proximamente";
     if (!real) return "demo";
     if (c.id === "whatsapp") return estServ?.whatsapp.conectado ? "conectado" : "sin-conectar";
@@ -208,7 +224,7 @@ function IntegracionesInner() {
     );
   }, [delPlan, filtro, busqueda]);
 
-  const funcionan = delPlan.filter((c) => estadoReal(c) !== "proximamente");
+  const funcionan = delPlan.filter((c) => !["proximamente", "no-pais"].includes(estadoReal(c)));
   const conectadas = delPlan.filter((c) => estadoReal(c) === "conectado");
   const kpis = [
     {
@@ -328,7 +344,8 @@ function IntegracionesInner() {
           {[...filtrados]
             .sort(
               (a, b) =>
-                Number(estadoReal(a) === "proximamente") - Number(estadoReal(b) === "proximamente"),
+                Number(["proximamente", "no-pais"].includes(estadoReal(a))) -
+                Number(["proximamente", "no-pais"].includes(estadoReal(b))),
             )
             .map((c) => {
               const Icon = ICONOS[c.icon] ?? Plug;
@@ -357,7 +374,9 @@ function IntegracionesInner() {
                     ? "Sin conectar"
                     : e === "demo"
                       ? "En el demo se simula"
-                      : "Próximamente";
+                      : e === "no-pais"
+                        ? "No disponible en tu país"
+                        : "Próximamente";
               return (
                 <div
                   key={c.id}
@@ -380,6 +399,23 @@ function IntegracionesInner() {
                   <p className="mt-1 flex-1 text-[13px] leading-5 text-muted-foreground">
                     {def?.detalle ?? c.descripcion}
                   </p>
+                  {c.id === "pasarela-pagos" && e === "no-pais" && (
+                    <p className="mt-2 rounded-xl bg-primary/[0.04] px-3 py-2 text-[11.5px] leading-5 text-foreground/80">
+                      En tu país todavía no hay cobro online. Mandale al paciente su enlace de pago: ve tus datos para
+                      transferir y avisa «Ya pagué» con el comprobante.{" "}
+                      <Link to={"/demo/facturacion" as never} className="font-semibold text-primary hover:underline">
+                        Ir a Facturación →
+                      </Link>
+                    </p>
+                  )}
+                  {c.id === "pasarela-pagos" && e === "conectado" && mpEstado?.cuenta && (
+                    <p className="mt-2 text-[11.5px] text-emerald-700">Cuenta: {mpEstado.cuenta}</p>
+                  )}
+                  {c.id === "pasarela-pagos" && ["conectado", "sin-conectar", "demo"].includes(e) && esAdmin && (
+                    <button type="button" className="btn-ce mt-3 justify-center" onClick={() => setMpAbierto(true)}>
+                      <Wallet className="size-4" /> {e === "conectado" ? "Ver conexión" : "Conectar Mercado Pago"}
+                    </button>
+                  )}
                   {def?.mientras && (
                     <p className="mt-2 rounded-xl bg-primary/[0.04] px-3 py-2 text-[11.5px] leading-5 text-foreground/80">
                       {def.mientras.texto}
@@ -439,11 +475,155 @@ function IntegracionesInner() {
         </p>
       </div>
 
+      {mpAbierto && (
+        <ConectarMercadoPago
+          estado={mpEstado}
+          slug={real?.slug ?? null}
+          onClose={() => setMpAbierto(false)}
+          onCambio={(e, m) => {
+            setMpEstado(e);
+            aviso(m);
+          }}
+        />
+      )}
       {toast && (
         <div className="fixed bottom-24 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background shadow-xl">
           {toast}
         </div>
       )}
+    </div>
+  );
+}
+
+const PAISES_MP = ["AR", "BR", "MX", "CL", "CO", "PE", "UY"];
+
+/* Conectar la cuenta de Mercado Pago DE LA CLÍNICA: la llave se prueba con Mercado Pago, se
+   guarda cifrada en el servidor y no se vuelve a mostrar. En el demo se explica sin conectar. */
+function ConectarMercadoPago({
+  estado,
+  slug,
+  onClose,
+  onCambio,
+}: {
+  estado: EstadoPagosOnline | null;
+  slug: string | null;
+  onClose: () => void;
+  onCambio: (e: EstadoPagosOnline | null, msg: string) => void;
+}) {
+  const [token, setToken] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
+  const conectar = async () => {
+    if (!slug) return;
+    if (!/^APP_USR-/.test(token.trim())) return setError("Pegá el «Access Token» de producción: empieza con APP_USR-");
+    setEnviando(true);
+    setError("");
+    try {
+      const r = await conectarPagosOnline(slug, token.trim());
+      onCambio(estado ? { ...estado, conectado: true, cuenta: r.cuenta } : null, "Mercado Pago conectado: tus pacientes ya pueden pagar online");
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo conectar. Probá de nuevo.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+  const desconectar = async () => {
+    if (!slug) return;
+    setEnviando(true);
+    try {
+      await desconectarPagosOnline(slug);
+      onCambio(estado ? { ...estado, conectado: false, cuenta: "" } : null, "Mercado Pago desconectado");
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo desconectar.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Conectar Mercado Pago"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-card p-5 shadow-2xl"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Cobros online</p>
+            <h2 className="mt-1 text-lg font-semibold">Mercado Pago</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Tus pacientes pagan desde su enlace de pago y se descuenta solo de su saldo. La plata va directo a la cuenta de
+              Mercado Pago de tu clínica.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="grid size-8 place-items-center rounded-xl text-muted-foreground hover:bg-muted">
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {estado?.conectado ? (
+          <div className="mt-4 space-y-3">
+            <p className="rounded-2xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 ring-1 ring-emerald-200">
+              Conectado a la cuenta <b>{estado.cuenta || "de tu clínica"}</b>.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-ce-outline" onClick={() => void desconectar()} disabled={enviando}>
+                Desconectar
+              </button>
+              <button type="button" className="btn-ce" onClick={onClose}>
+                Listo
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <ol className="mt-4 space-y-2 text-[13px]">
+              {[
+                "Desde la compu, entrá a Mercado Pago con la cuenta de la clínica.",
+                "Abrí mercadopago.com/developers → «Tus integraciones» → creá una aplicación (si no tenés).",
+                "En «Credenciales de producción», copiá el «Access Token» (empieza con APP_USR-).",
+                "Pegalo acá abajo. Se guarda cifrado y no se vuelve a mostrar.",
+              ].map((p, i) => (
+                <li key={i} className="flex gap-2.5">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{i + 1}</span>
+                  <span className="pt-0.5">{p}</span>
+                </li>
+              ))}
+            </ol>
+            {slug ? (
+              <>
+                <input
+                  type="password"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="APP_USR-…"
+                  autoComplete="off"
+                  aria-label="Access Token de Mercado Pago"
+                  className="mt-4 h-11 w-full rounded-xl border border-primary/15 bg-white px-3 text-sm outline-none focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                />
+                {error && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
+                <div className="mt-4 flex justify-end gap-2">
+                  <button type="button" className="btn-ce-outline" onClick={onClose}>
+                    Cancelar
+                  </button>
+                  <button type="button" className="btn-ce" onClick={() => void conectar()} disabled={enviando}>
+                    {enviando ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                    {enviando ? "Probando con Mercado Pago…" : "Conectar"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-4 rounded-2xl bg-sky-50 px-3 py-2.5 text-xs text-sky-800 ring-1 ring-sky-200">
+                En el demo no se conecta una cuenta de verdad. En tu clínica, el Administrador pega acá la llave y desde ese
+                momento el enlace de pago de cada paciente muestra «Pagar con Mercado Pago».
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

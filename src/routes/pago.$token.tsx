@@ -32,6 +32,8 @@ type Info = {
   informados: { monto: number; medio: string; fecha: string; estado: string }[];
   datosPago: { titular: string; banco: string; cuenta: string; alias: string; link: string; instrucciones: string };
   subidaDisponible: boolean;
+  /** La clínica cobra online con su cuenta de Mercado Pago (del país de la clínica) */
+  mercadoPago?: boolean;
 };
 type Firma = { cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string };
 
@@ -54,6 +56,26 @@ function PagarPaciente() {
   const [avisar, setAvisar] = useState(false);
   const [listo, setListo] = useState(false);
   const [copiado, setCopiado] = useState("");
+  const [yendo, setYendo] = useState(false);
+  const [errorMp, setErrorMp] = useState("");
+  // Vuelta de Mercado Pago (?mp=ok / pendiente / error)
+  const [vuelta, setVuelta] = useState<"" | "ok" | "pendiente" | "error">("");
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("mp");
+    if (v === "ok" || v === "pendiente" || v === "error") setVuelta(v);
+  }, []);
+  const pagarOnline = async () => {
+    if (yendo) return;
+    setYendo(true);
+    setErrorMp("");
+    try {
+      const r = await pedir<{ url: string }>(`/public/pagos/${token}/mercadopago`, "POST", {});
+      window.location.assign(r.url);
+    } catch (e) {
+      setErrorMp(e instanceof Error ? e.message : "No pudimos abrir Mercado Pago. Probá de nuevo.");
+      setYendo(false);
+    }
+  };
 
   useEffect(() => {
     if (!API_URL) return setError("Esta página todavía no está disponible.");
@@ -139,6 +161,34 @@ function PagarPaciente() {
               )}
             </section>
 
+            {vuelta && (
+              <section
+                className={`mt-4 rounded-[28px] p-5 text-center shadow-sm ring-1 ${vuelta === "error" ? "bg-rose-50 ring-rose-200" : "bg-white ring-black/5"}`}
+              >
+                {vuelta === "error" ? (
+                  <ShieldX className="mx-auto size-10 text-rose-500" />
+                ) : vuelta === "pendiente" ? (
+                  <Clock3 className="mx-auto size-10 text-amber-500" />
+                ) : (
+                  <CheckCircle2 className="mx-auto size-12 text-emerald-500" />
+                )}
+                <p className="mt-2 text-lg font-extrabold">
+                  {vuelta === "ok"
+                    ? t("¡Listo! Pagaste con Mercado Pago", "¡Listo! Pagaste con Mercado Pago")
+                    : vuelta === "pendiente"
+                      ? t("Tu pago está en proceso", "Tu pago está en proceso")
+                      : t("El pago no se completó", "El pago no se completó")}
+                </p>
+                <p className="mx-auto mt-1 max-w-xs text-sm text-[#6b6385]">
+                  {vuelta === "ok"
+                    ? t("En unos minutos se descuenta solo de tu saldo. No hace falta que avises.", "En unos minutos se descuenta solo de tu saldo. No hace falta que avises.")
+                    : vuelta === "pendiente"
+                      ? t("Cuando Mercado Pago lo apruebe, se descuenta solo de tu saldo.", "Cuando Mercado Pago lo apruebe, se descuenta solo de tu saldo.")
+                      : t("No se te cobró nada. Podés intentar de nuevo.", "No se te cobró nada. Puedes intentar de nuevo.")}
+                </p>
+              </section>
+            )}
+
             {listo && (
               <section className="mt-4 rounded-[28px] bg-white p-5 text-center shadow-sm ring-1 ring-black/5">
                 <CheckCircle2 className="mx-auto size-12 text-emerald-500" />
@@ -189,6 +239,23 @@ function PagarPaciente() {
                   <p className="text-sm text-[#6b6385]">{t("Podés pagar en la clínica o escribirnos para coordinar.", "Puedes pagar en la clínica o escribirnos para coordinar.")}</p>
                 )}
 
+                {aPagar > 0 && info.mercadoPago && !avisar && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => void pagarOnline()}
+                      disabled={yendo}
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[#009ee3] py-3.5 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(0,158,227,0.9)] disabled:opacity-70"
+                    >
+                      {yendo ? <Loader2 className="size-5 animate-spin" /> : <Wallet className="size-5" />}
+                      {t(`Pagar ${plata(aPagar)} con Mercado Pago`, `Pagar ${plata(aPagar)} con Mercado Pago`)}
+                    </button>
+                    <p className="mt-1.5 text-center text-[11px] text-[#8a83a3]">
+                      {t("Con tarjeta, dinero en cuenta o efectivo. Se descuenta solo de tu saldo.", "Con tarjeta, dinero en cuenta o efectivo. Se descuenta solo de tu saldo.")}
+                    </p>
+                    {errorMp && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{errorMp}</p>}
+                  </div>
+                )}
                 {aPagar > 0 &&
                   (avisar ? (
                     <Avisar info={info} token={token} maximo={aPagar} t={t} plata={plata} onListo={(i) => { setInfo(i); setListo(true); setAvisar(false); }} onVolver={() => setAvisar(false)} />

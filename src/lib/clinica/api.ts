@@ -407,6 +407,12 @@ export type EstadoFichaje = {
   tarde?: number;
 };
 export const verFichaje = (slug: string) => http<EstadoFichaje>(slug, "GET", "/fichaje");
+
+/* Cobros online con Mercado Pago (la cuenta de la clínica; solo el Administrador) */
+export type EstadoPagosOnline = { pais: string; disponible: boolean; moneda: string | null; conectado: boolean; cuenta: string };
+export const verPagosOnline = (slug: string) => http<EstadoPagosOnline>(slug, "GET", "/pagos-online");
+export const conectarPagosOnline = (slug: string, token: string) => http<{ ok: true; cuenta: string }>(slug, "PUT", "/pagos-online", { token });
+export const desconectarPagosOnline = (slug: string) => http<{ ok: true }>(slug, "DELETE", "/pagos-online");
 export type MisLicencias = {
   miembroId: string;
   solicitudes: { id: string; tipo: string; desde: string; hasta: string; motivo: string; estado: "Pendiente" | "Aprobada" | "Rechazada"; respuesta: string; creada: string }[];

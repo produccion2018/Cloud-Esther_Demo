@@ -413,6 +413,15 @@ export type EstadoPagosOnline = { pais: string; disponible: boolean; moneda: str
 export const verPagosOnline = (slug: string) => http<EstadoPagosOnline>(slug, "GET", "/pagos-online");
 export const conectarPagosOnline = (slug: string, token: string) => http<{ ok: true; cuenta: string }>(slug, "PUT", "/pagos-online", { token });
 export const desconectarPagosOnline = (slug: string) => http<{ ok: true }>(slug, "DELETE", "/pagos-online");
+
+/* Calendario del celular: enlace secreto a SUS turnos (o, el Administrador, al de otra persona) */
+const qMiembro = (m?: string) => (m ? `?miembro=${encodeURIComponent(m)}` : "");
+export const verCalendario = (slug: string, miembro?: string) =>
+  http<{ url: string | null; usado: string | null }>(slug, "GET", `/calendario/enlace${qMiembro(miembro)}`);
+export const crearCalendario = (slug: string, miembro?: string) =>
+  http<{ url: string }>(slug, "POST", "/calendario/enlace", miembro ? { miembro } : {});
+export const apagarCalendario = (slug: string, miembro?: string) =>
+  http<{ ok: true }>(slug, "DELETE", `/calendario/enlace${qMiembro(miembro)}`);
 export type MisLicencias = {
   miembroId: string;
   solicitudes: { id: string; tipo: string; desde: string; hasta: string; motivo: string; estado: "Pendiente" | "Aprobada" | "Rechazada"; respuesta: string; creada: string }[];

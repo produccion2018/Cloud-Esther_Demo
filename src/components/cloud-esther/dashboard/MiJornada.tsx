@@ -1,5 +1,7 @@
+import { CalendarioCelular } from "@/components/cloud-esther/CalendarioCelular";
+import { useCloudEsther } from "@/lib/cloud-esther/data";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock3, LogIn, LogOut, Palmtree, Users } from "lucide-react";
+import { CalendarDays, Check, Clock3, LogIn, LogOut, Palmtree, Users } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { ficharServidor, pedirLicencia, verFichaje, verMisLicencias, type EstadoFichaje, type MisLicencias } from "@/lib/clinica/api";
@@ -112,7 +114,27 @@ export function MiJornada({ onToast }: { onToast: (m: string) => void }) {
       </button>
     </div>
     <MisPedidos onToast={onToast} />
+    <MiCalendario onToast={onToast} />
     </div>
+  );
+}
+
+/* Mis turnos en el calendario del celular (Pro, Plus y Enterprise) */
+function MiCalendario({ onToast }: { onToast: (m: string) => void }) {
+  const { plan } = useCloudEsther();
+  const [abierto, setAbierto] = useState(false);
+  if (plan === "inicial") return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="mt-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-primary hover:underline"
+      >
+        <CalendarDays className="size-3.5" /> Mis turnos en el calendario del celular
+      </button>
+      {abierto && <CalendarioCelular onClose={() => setAbierto(false)} onToast={onToast} />}
+    </>
   );
 }
 

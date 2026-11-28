@@ -38,6 +38,7 @@ import { useConN8n } from "@/lib/cloud-esther/n8n-acceso";
 import { useEstadoAutomatizaciones } from "@/lib/clinica/automatizaciones";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
+import { CalendarioCelular } from "@/components/cloud-esther/CalendarioCelular";
 import { mediosDelPais, PAISES_MERCADO_PAGO } from "@/lib/cloud-esther/medios-pais";
 import {
   conectarPagosOnline,
@@ -96,8 +97,9 @@ const DEFINICION: Record<string, Definicion> = {
   },
   "google-calendar": {
     minPlan: "profesional",
-    hoy: "proximamente",
-    detalle: "Cada profesional va a ver sus turnos en el calendario de su celular.",
+    hoy: "funciona",
+    detalle:
+      "Cada profesional ve sus turnos en Google Calendar o en el calendario del iPhone, con un enlace propio. Se actualiza solo y no muestra datos de salud.",
   },
   "pasarela-pagos": {
     minPlan: "profesional",
@@ -179,6 +181,7 @@ function IntegracionesInner() {
   const settingsInt = useClinicSettings(useCloudEsther().clinic);
   const [mpEstado, setMpEstado] = useState<EstadoPagosOnline | null>(null);
   const [mpAbierto, setMpAbierto] = useState(false);
+  const [calAbierto, setCalAbierto] = useState(false);
   const esAdmin = !real || real.rol === "admin";
   useEffect(() => {
     if (real && real.rol === "admin") void verPagosOnline(real.slug).then(setMpEstado).catch(() => undefined);
@@ -186,6 +189,7 @@ function IntegracionesInner() {
   const paisClinica = (real?.sesion.clinica.pais || mpEstado?.pais || settingsInt.datosClinica.pais || "AR").toUpperCase();
   const conMp = PAISES_MERCADO_PAGO.includes(paisClinica);
   const estadoReal = (c: Conector): "conectado" | "sin-conectar" | "demo" | "proximamente" | "no-pais" => {
+    if (c.id === "google-calendar") return real ? "conectado" : "demo";
     if (c.id === "pasarela-pagos") {
       if (!conMp) return "no-pais";
       if (!real) return "demo";
@@ -369,7 +373,9 @@ function IntegracionesInner() {
                       ? "bg-sky-500"
                       : "bg-muted-foreground/50";
               const texto =
-                e === "conectado"
+                c.id === "google-calendar" && e === "conectado"
+                  ? "Listo para usar"
+                  : e === "conectado"
                   ? "Conectado"
                   : e === "sin-conectar"
                     ? "Sin conectar"
@@ -400,6 +406,11 @@ function IntegracionesInner() {
                   <p className="mt-1 flex-1 text-[13px] leading-5 text-muted-foreground">
                     {def?.detalle ?? c.descripcion}
                   </p>
+                  {c.id === "google-calendar" && (
+                    <button type="button" className="btn-ce mt-3 justify-center" onClick={() => setCalAbierto(true)}>
+                      <CalendarDays className="size-4" /> {esAdmin && real ? "Calendarios del equipo" : "Mi calendario"}
+                    </button>
+                  )}
                   {c.id === "pasarela-pagos" && e === "no-pais" && (
                     <p className="mt-2 rounded-xl bg-primary/[0.04] px-3 py-2 text-[11.5px] leading-5 text-foreground/80">
                       En tu país no hay Mercado Pago. Tus pacientes te pagan con{" "}
@@ -492,6 +503,7 @@ function IntegracionesInner() {
         </p>
       </div>
 
+      {calAbierto && <CalendarioCelular onClose={() => setCalAbierto(false)} onToast={aviso} />}
       {mpAbierto && (
         <ConectarMercadoPago
           estado={mpEstado}

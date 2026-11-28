@@ -14,7 +14,7 @@ export type MedioPais = {
 };
 
 const MERCADO_PAGO = (dato: string, ejemplo: string): MedioPais => ({ nombre: "Mercado Pago", dato, ejemplo });
-const TIGO = { nombre: "Tigo Money", dato: "Número de celular", ejemplo: "Ej. 9876 5432" };
+const TIGO = { nombre: "Tigo Money", dato: "Número de celular", ejemplo: "Ej. 0981 123 456" };
 
 export const MEDIOS_POR_PAIS: Record<string, MedioPais[]> = {
   AR: [MERCADO_PAGO("Alias o CVU", "Ej. clinica.sonrisa.mp"), { nombre: "MODO", dato: "Alias o CBU", ejemplo: "Ej. clinica.sonrisa" }],
@@ -35,36 +35,13 @@ export const MEDIOS_POR_PAIS: Record<string, MedioPais[]> = {
     { nombre: "Plin", dato: "Número de celular", ejemplo: "Ej. 987 654 321" },
   ],
   EC: [{ nombre: "DeUna", dato: "Número de celular", ejemplo: "Ej. 099 123 4567" }],
-  BO: [
-    { nombre: "QR Simple", dato: "A nombre de quién sale el QR", ejemplo: "Ej. Clínica Sonrisa S.R.L." },
-    { nombre: "Yape", dato: "Número de celular", ejemplo: "Ej. 7123 4567" },
-    TIGO,
-  ],
   PY: [TIGO, { nombre: "Billetera Personal", dato: "Número de celular", ejemplo: "Ej. 0981 123 456" }],
-  VE: [
-    { nombre: "Pago Móvil", dato: "Banco, teléfono y cédula/RIF", ejemplo: "Ej. Banesco · 0414 123 4567 · J-12345678-9" },
-    { nombre: "Zelle", dato: "Correo o teléfono", ejemplo: "Ej. pagos@clinica.com" },
-  ],
   CR: [{ nombre: "SINPE Móvil", dato: "Número de celular", ejemplo: "Ej. 8888 8888" }],
   PA: [
     { nombre: "Yappy", dato: "Número de celular o @usuario", ejemplo: "Ej. 6123 4567" },
     { nombre: "Nequi", dato: "Número de celular", ejemplo: "Ej. 6123 4567" },
   ],
-  GT: [TIGO],
-  HN: [TIGO],
-  SV: [TIGO],
-  DO: [{ nombre: "tPago", dato: "Número de celular", ejemplo: "Ej. 809 123 4567" }],
-  CU: [
-    { nombre: "Transfermóvil", dato: "Número de tarjeta y móvil para confirmar", ejemplo: "Ej. 9227 0699 1234 5678 · 5 123 4567" },
-    { nombre: "EnZona", dato: "Número de tarjeta", ejemplo: "Ej. 9227 0699 1234 5678" },
-  ],
-  PR: [
-    { nombre: "ATH Móvil", dato: "Número de celular", ejemplo: "Ej. 787 123 4567" },
-    { nombre: "Zelle", dato: "Correo o teléfono", ejemplo: "Ej. pagos@clinica.com" },
-  ],
   ES: [{ nombre: "Bizum", dato: "Número de móvil", ejemplo: "Ej. 612 345 678" }],
-  BR: [{ nombre: "PIX", dato: "Chave PIX", ejemplo: "Ex. CNPJ, celular ou e-mail" }, MERCADO_PAGO("Chave ou e-mail", "Ex. pagos@clinica.com.br")],
-  NI: [],
 };
 
 /** Las billeteras del país (sin país conocido, ninguna: queda la transferencia y «Otra»). */
@@ -73,4 +50,4 @@ export function mediosDelPais(pais: string | undefined | null): MedioPais[] {
 }
 
 /** Países donde la clínica puede conectar Mercado Pago para cobrar online (Integraciones). */
-export const PAISES_MERCADO_PAGO = ["AR", "BR", "MX", "CL", "CO", "PE", "UY"];
+export const PAISES_MERCADO_PAGO = ["AR", "MX", "CL", "CO", "PE", "UY"];

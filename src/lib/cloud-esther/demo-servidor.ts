@@ -17,17 +17,21 @@ export const DEMO_EN_SERVIDOR = Boolean(API_URL);
  *  que elige (el servidor lo verifica por su conexión) y el teléfono tiene que ser de ese país. */
 export const PAISES_DEMO: readonly PaisVenta[] = [
   { codigo: "AR", nombre: "Argentina", prefijo: "54" },
+  { codigo: "UY", nombre: "Uruguay", prefijo: "598" },
   { codigo: "CL", nombre: "Chile", prefijo: "56" },
   { codigo: "CO", nombre: "Colombia", prefijo: "57" },
   { codigo: "PE", nombre: "Perú", prefijo: "51" },
   { codigo: "EC", nombre: "Ecuador", prefijo: "593" },
+  { codigo: "PY", nombre: "Paraguay", prefijo: "595" },
+  { codigo: "CR", nombre: "Costa Rica", prefijo: "506" },
+  { codigo: "PA", nombre: "Panamá", prefijo: "507" },
   { codigo: "MX", nombre: "México", prefijo: "52" },
   { codigo: "ES", nombre: "España", prefijo: "34" },
 ];
 
 export type PaisVenta = { codigo: string; nombre: string; prefijo: string };
 
-/** Todos los países que el Dueño puede activar (para mostrar nombres y códigos de teléfono). */
+/** Nombres y códigos de teléfono (incluye países que ya no se ofrecen, por los registros viejos). */
 export const PAISES_TODOS: readonly PaisVenta[] = [
   { codigo: "AR", nombre: "Argentina", prefijo: "54" },
   { codigo: "UY", nombre: "Uruguay", prefijo: "598" },

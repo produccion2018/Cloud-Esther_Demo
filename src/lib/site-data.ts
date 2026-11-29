@@ -72,6 +72,7 @@ export const plans: Plan[] = [
       "Notificaciones, tareas y «Tu día» cada mañana",
       "Avisos al celular aunque la app esté cerrada",
       "Descargá todos tus datos en Excel cuando quieras",
+      "Verificación en dos pasos para cada persona del equipo",
       "Turnos online como módulo adicional",
     ],
   },
@@ -219,6 +220,7 @@ export const comparison: { feature: string; values: string[] }[] = [
   { feature: "Portal del profesional", values: ["—", "—", "—", "✓"] },
   { feature: "Multiempresa y tablero del grupo", values: ["—", "—", "—", "✓"] },
   { feature: "Descargar todos tus datos en Excel", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Verificación en dos pasos y cerrar sesiones a distancia", values: ["✓", "✓", "✓", "✓"] },
   { feature: "Soporte", values: ["Email", "Prioritario", "Atención ampliada", "24/7"] },
   { feature: "Gerente de cuenta", values: ["—", "—", "—", "✓"] },
 ];
@@ -390,7 +392,7 @@ export const faqs = [
   },
   {
     q: "¿Mis datos están protegidos?",
-    a: "Cloud Esther contempla aislamiento entre tenants, control de accesos por roles y permisos, y registros de auditoría según el plan contratado.",
+    a: "Sí. Los datos de cada clínica se guardan cifrados y separados de los de las demás. Cada persona entra con su usuario, puede activar la verificación en dos pasos y ve solo lo que su rol permite. Desde Plus tenés la auditoría: quién entró, desde dónde y qué cambió.",
   },
   {
     q: "¿Cloud Esther tiene inteligencia artificial?",

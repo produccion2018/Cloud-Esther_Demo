@@ -197,7 +197,7 @@ const faqs = [
   },
   {
     q: "¿Mis datos están protegidos?",
-    a: "Trabajamos con cifrado, control de accesos por rol y registros de auditoría de cada acción.",
+    a: "Sí. Los datos de cada clínica se guardan cifrados y separados de los de las demás. Cada persona entra con su usuario, puede activar la verificación en dos pasos y ve solo lo que su rol permite. Desde Plus tenés la auditoría: quién entró, desde dónde y qué cambió.",
   },
   {
     q: "¿Cloud Esther tiene inteligencia artificial?",

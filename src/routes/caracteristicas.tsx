@@ -269,12 +269,12 @@ const categories = [
       {
         icon: Lock,
         name: "Control de accesos",
-        desc: "Acceso ordenado a la información sensible de tus pacientes.",
+        desc: "Verificación en dos pasos, bloqueo por intentos fallidos y cierre de sesiones a distancia.",
       },
       {
         icon: ScrollText,
         name: "Auditoría",
-        desc: "Registro de las acciones realizadas dentro del sistema.",
+        desc: "Quién entró, desde qué dispositivo y qué cambió, registrado en el servidor.",
       },
     ],
   },

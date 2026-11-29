@@ -38,6 +38,10 @@ export function claveTenant(base: string): string {
 // pegados). Al subir la versión, cada demo recarga vacío, igual que una clínica real.
 const VERSION_DATOS = "v6";
 
+/** Dónde guarda el navegador un módulo en el demo (para la copia de todos los datos). */
+export const claveLocalDeModulo = (modulo: string, tenant: string = tenantActual()) =>
+  `cloud-esther:${VERSION_DATOS}:${modulo}:${tenant}`;
+
 type OpcionesStore<T> = {
   /** Si se indica, los datos de cada empresa se guardan en el navegador (localStorage) con
       esta clave y se sincronizan entre pestañas (ej.: el Portal del paciente y Cloud Esther).

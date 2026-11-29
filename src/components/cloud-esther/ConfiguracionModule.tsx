@@ -22,6 +22,7 @@ import {
   Plus,
   Search,
   ChevronRight,
+  Download,
   ExternalLink,
   LockKeyhole,
   CheckCircle2,
@@ -38,6 +39,7 @@ import { SedesEditor } from "@/components/cloud-esther/SedesEditor";
 import { idFiscalDe } from "@/lib/cloud-esther/id-fiscal";
 import { PAISES_FISCALES, setFacturacion, storeFacturacion } from "@/lib/cloud-esther/facturacion-store";
 import { capitalizarSede } from "@/lib/utils";
+import { descargarCopiaCompleta } from "@/lib/cloud-esther/copia-datos";
 import { ModulosAdicionales } from "@/components/cloud-esther/facturacion/ModulosAdicionales";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { SLUG_DEMO } from "@/lib/clinica/demo-admin";
@@ -290,6 +292,7 @@ export function ConfiguracionModule({ onToast }: Props) {
               nombreSesion={sesion?.clinica.nombre ?? ""}
             />
           )}
+          {tab === "general" && <TusDatos settings={settings} actualizar={actualizar} onToast={onToast} />}
 
           {tab === "miplan" && <MiPlanStartTab onToast={onToast} />}
 
@@ -709,13 +712,6 @@ function GeneralTab({
             />
           )}
 
-          <FilaSwitch
-            icon={Bell}
-            titulo="Notificaciones"
-            descripcion="Avisos de turnos, vencimientos y novedades."
-            checked={settings.notificationsEnabled}
-            onChange={(value) => actualizar("notificationsEnabled", value)}
-          />
         </div>
       </div>
 
@@ -1156,6 +1152,79 @@ function IntegracionesTab({ irAMiPlan }: { irAMiPlan: () => void }) {
           </button>
         </p>
       )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                 TUS DATOS: copia completa en Excel                          */
+/* -------------------------------------------------------------------------- */
+
+function TusDatos({
+  settings,
+  actualizar,
+  onToast,
+}: {
+  settings: ClinicSettings;
+  actualizar: <K extends keyof ClinicSettings>(key: K, value: ClinicSettings[K]) => void;
+  onToast: (msg: string) => void;
+}) {
+  const real = useClinicaReal();
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const [bajando, setBajando] = useState<string | null>(null);
+  if (!montado || (real && real.rol !== "admin")) return null;
+  const ultima = settings.ultimaCopia;
+  const dias = ultima ? Math.floor((Date.now() - new Date(ultima.fecha).getTime()) / 86_400_000) : null;
+  const por = real?.sesion.usuario.nombre || real?.sesion.usuario.email || "Administrador";
+  const bajar = async () => {
+    setBajando("Preparando…");
+    try {
+      const r = await descargarCopiaCompleta({
+        clinica: settings.datosClinica.nombre || real?.sesion.clinica.nombre || "",
+        por,
+        extras: [
+          { etiqueta: "Datos de la clínica", datos: { ...settings.datosClinica } },
+          ...(settings.sucursales.length ? [{ etiqueta: "Sedes", datos: settings.sucursales }] : []),
+        ],
+        alAvanzar: (t) => setBajando(`Juntando ${t}…`),
+      });
+      actualizar("ultimaCopia", { fecha: new Date().toISOString(), por, hojas: r.hojas, filas: r.filas });
+      onToast(r.filas ? `Listo: ${r.filas} filas en ${r.hojas} ${r.hojas === 1 ? "hoja" : "hojas"}` : "Listo: todavía no hay datos cargados");
+    } catch {
+      onToast("No se pudo armar la copia. Probá de nuevo en un rato.");
+    } finally {
+      setBajando(null);
+    }
+  };
+  return (
+    <div className={`${CARD} mt-4 p-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SectionHeader
+          icon={Download}
+          title="Tus datos"
+          description="Bajá una copia de todo lo de tu clínica en un Excel: pacientes, turnos, fichas, cobros, equipo y más. Son tus datos."
+        />
+        <button type="button" className="btn-ce" disabled={!!bajando} onClick={() => void bajar()}>
+          <Download className="size-4" /> {bajando ?? "Descargar todo (Excel)"}
+        </button>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-xs">
+        {ultima ? (
+          <span className="text-muted-foreground">
+            Última copia: <b className="text-foreground">{new Date(ultima.fecha).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })}</b>{" "}
+            ({dias === 0 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}) por {ultima.por} · {ultima.filas} filas
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Todavía no bajaste ninguna copia.</span>
+        )}
+        {(dias === null || dias > 30) && (
+          <span className="rounded-full bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-700">Te recomendamos bajar una por mes</span>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Las claves y contraseñas no salen en la copia. Las imágenes quedan en la nube y en el Excel va su enlace. Guardala en un lugar seguro: tiene datos de salud de tus pacientes.
+      </p>
     </div>
   );
 }

@@ -81,6 +81,8 @@ export interface ClinicSettings {
   sucursales: string[];
   /** Datos de cada sede (por nombre): dirección, teléfono y horario. */
   sedesDatos?: Record<string, { direccion?: string; telefono?: string; horario?: string }>;
+  /** Última copia de todos los datos que bajó el Administrador */
+  ultimaCopia?: { fecha: string; por: string; hojas: number; filas: number };
   /** Marca propia (white label, Plus y Enterprise): logo y color de la clínica */
   marca?: MarcaClinica;
   /** Plantillas de evolución propias de la clínica (se suman a las de Cloud Esther). */

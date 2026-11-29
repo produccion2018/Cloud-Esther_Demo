@@ -1,4 +1,5 @@
 import { Building2, Loader2, Plus, Send, TrendingUp, Users, UserRound, X } from "lucide-react";
+import { DEMO_EN_SERVIDOR, enviarPedidoDemo } from "@/lib/cloud-esther/demo-servidor";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -316,7 +317,20 @@ export function PedirCapacidadDialogo({
 
   const enviarPedido = async () => {
     if (!real) {
-      toast.success("Demo: en la clínica real el pedido le llega al panel de Cloud Esther.");
+      // Demo: el pedido le llega DE VERDAD al panel de Cloud Esther (como pedido de información)
+      if (DEMO_EN_SERVIDOR) {
+        setEnviando(true);
+        const r = await enviarPedidoDemo(
+          "informacion",
+          `Pide más ${NOMBRE[tipo].unidad}${n > 0 ? ` (${miles(n)})` : ""}${mensaje.trim() ? `: ${mensaje.trim()}` : ""}`.slice(0, 500),
+        );
+        setEnviando(false);
+        if (!r.ok) {
+          toast.error(r.error ?? "No se pudo enviar el pedido.");
+          return;
+        }
+        toast.success("Listo: el pedido le llegó al equipo de Cloud Esther.");
+      } else toast.success("Demo: en la clínica real el pedido le llega al panel de Cloud Esther.");
       onCerrar();
       return;
     }

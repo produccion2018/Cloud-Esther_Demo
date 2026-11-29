@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { clinicaReal } from "@/lib/clinica/modo-clinica";
 import { pedirAClinica } from "@/lib/clinica/api";
 import { useNavigate } from "@tanstack/react-router";
@@ -1281,7 +1282,25 @@ export function exportarTablero(ctx: CtxBI) {
 /** Manda ya el resumen de la clínica a los destinatarios de un envío programado. */
 async function enviarResumenAhora(ctx: CtxBI, destinatarios: string) {
   const real = clinicaReal();
-  if (!real) return ctx.onToast("En el demo el correo no sale: en tu clínica le llega el resumen a cada destinatario");
+  if (!real) {
+    if (!demoMandaCorreos()) return ctx.onToast("En el demo el correo no sale: en tu clínica le llega el resumen a cada destinatario");
+    // Demo: el resumen llega de verdad (al correo de quien prueba, tal cual lo recibe cada destinatario)
+    const atendidas = ctx.hs.filter((h) => h.estado === "Atendida");
+    const texto = [
+      `Resumen del período (${ctx.sedes.join(", ") || "todas las sedes"})`,
+      `Atenciones: ${ctx.n(atendidas.length)}`,
+      `Ausentes: ${ctx.n(ctx.hs.filter((h) => h.estado === "Ausente").length)}`,
+      `Producción: ${ctx.$(atendidas.reduce((t, h) => t + h.monto, 0))}`,
+      `Pacientes nuevos: ${ctx.n(new Set(ctx.hs.filter((h) => h.nuevo).map((h) => h.paciente)).size)}`,
+      `Presupuestos aprobados: ${ctx.n(ctx.pres.filter((p) => p.estado === "Aprobado").length)}`,
+    ].join("\n");
+    try {
+      const r = await mandarPruebaDemo({ para: destinatarios || "el equipo", asunto: "Resumen de la clínica", texto });
+      return ctx.onToast(`Resumen enviado. En esta prueba llega a ${r.llegaA}`);
+    } catch (err) {
+      return ctx.onToast(err instanceof Error ? err.message : "No se pudo enviar el resumen");
+    }
+  }
   const correos = destinatarios.split(/[,;\s]+/).map((c) => c.trim()).filter((c) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)).slice(0, 5);
   try {
     const r = await pedirAClinica<{ destino: string[] }>(real.slug, "POST", "/resumen/enviar", correos.length ? { correos } : {});

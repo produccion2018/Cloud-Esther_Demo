@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 /* Ubicación: src/lib/cloud-esther/demo-servidor.ts
 
@@ -117,7 +117,8 @@ export function problemaClaveDemo(clave: string): string | null {
   return null;
 }
 
-type Guardado = { email: string; token: string };
+type Guardado = { email: string; token: string; invitado?: { rol: RolInvitadoDemo; clinicaId: string } };
+export type RolInvitadoDemo = "admin" | "odontologo" | "secretaria" | "asistente";
 const KEY = "cloud-esther:demo:servidor";
 const enNavegador = () => typeof window !== "undefined";
 
@@ -316,6 +317,71 @@ export async function entrarConEnlaceDemo(token: string): Promise<Entrada> {
   } catch {
     return { ok: false, error: "No pudimos conectarnos. Probá de nuevo en unos segundos." };
   }
+}
+
+/** Rol de quien entró invitado a la clínica de prueba (null = es el dueño del demo). */
+export function rolInvitadoDemo(): RolInvitadoDemo | null {
+  return leerGuardado()?.invitado?.rol ?? null;
+}
+const sinSuscripcion = () => () => {};
+/** Igual que rolInvitadoDemo, para la pantalla (en el servidor siempre null: sin saltos al cargar). */
+export function useRolInvitadoDemo(): RolInvitadoDemo | null {
+  return useSyncExternalStore(sinSuscripcion, rolInvitadoDemo, () => null);
+}
+
+type EntradaInvitado =
+  | { ok: true; estado: EstadoDemoServidor; invitado: { nombre: string; email: string; rol: RolInvitadoDemo; clinicaId: string } }
+  | { ok: false; error: string };
+
+/** El profesional o la secretaria entra a la clínica de prueba con el enlace de su correo. */
+export async function entrarComoInvitadoDemo(token: string): Promise<EntradaInvitado> {
+  try {
+    const r = await pedir("POST", "/demo/invitado/entrar", { token });
+    if (!r.ok) return { ok: false, error: await textoError(r) };
+    const res = (await r.json()) as {
+      token: string;
+      demo: EstadoDemoServidor;
+      invitado: { nombre: string; email: string; rol: RolInvitadoDemo; clinicaId: string };
+    };
+    guardar({ email: res.invitado.email, token: res.token, invitado: { rol: res.invitado.rol, clinicaId: res.invitado.clinicaId } });
+    ponerEstado(res.demo);
+    return { ok: true, estado: res.demo, invitado: res.invitado };
+  } catch {
+    return { ok: false, error: "No pudimos conectarnos. Probá de nuevo en unos segundos." };
+  }
+}
+
+/** Demo: invitar al equipo DE VERDAD (le llega el correo con su acceso). */
+export async function invitarAlEquipoDemo(datos: {
+  email: string;
+  nombre: string;
+  rol: RolInvitadoDemo;
+  clinicaId: string;
+}): Promise<{ llegaA: string }> {
+  const token = leerGuardado()?.token;
+  if (!API_URL || !token) throw new ErrorDatosDemo("Entrá al demo con tu cuenta para invitar.", 401);
+  const r = await pedir("POST", "/demo/equipo/invitar", datos, token);
+  if (!r.ok) throw new ErrorDatosDemo(await textoError(r), r.status);
+  return (await r.json()) as { llegaA: string };
+}
+
+/** ¿Se pueden mandar correos de verdad desde este demo? */
+export const demoMandaCorreos = (): boolean => !!API_URL && !!leerGuardado()?.token;
+
+/** Demo: copia REAL de lo que le llega a un paciente (comprobante, recordatorio, automatización…).
+ *  Llega al correo de quien prueba el demo. */
+export async function mandarPruebaDemo(datos: {
+  para: string;
+  canal?: "correo" | "WhatsApp";
+  asunto: string;
+  texto: string;
+  adjunto?: { nombre: string; base64: string };
+}): Promise<{ llegaA: string }> {
+  const token = leerGuardado()?.token;
+  if (!API_URL || !token) throw new ErrorDatosDemo("Entrá al demo con tu cuenta para mandar pruebas.", 401);
+  const r = await pedir("POST", "/demo/mensajes", { ...datos, texto: datos.texto.slice(0, 4000), asunto: datos.asunto.slice(0, 160), para: datos.para.slice(0, 120) }, token);
+  if (!r.ok) throw new ErrorDatosDemo(await textoError(r), r.status);
+  return (await r.json()) as { llegaA: string };
 }
 
 /** Cerrar la sesión del demo en este navegador. */

@@ -171,6 +171,24 @@ export function entrarCuentaDemoServidor(datos: { email: string; nombre: string;
   return sesion;
 }
 
+/** Invitado a una clínica de prueba (profesional o secretaria): entra a la MISMA clínica del demo
+ *  (mismo id de empresa, así ve los mismos datos del servidor). */
+export function entrarInvitadoDemo(datos: { email: string; nombre: string; clinica: string; clinicaId: string }): Sesion {
+  const email = normalizarEmail(datos.email);
+  const clinica: Clinica = { id: datos.clinicaId, nombre: capitalizarNombre(datos.clinica) };
+  const cuenta: CuentaGuardada = {
+    usuario: { id: `invitado_${email}`, nombre: capitalizarNombre(datos.nombre), email, clinicId: clinica.id },
+    clinica,
+    tipo: "demo",
+  };
+  const cuentas = leerJSON<CuentaGuardada[]>(KEY_CUENTAS, []).filter((c) => c.usuario.email !== email);
+  escribirJSON(KEY_CUENTAS, [...cuentas, cuenta]);
+  const sesion = normalizarSesion(cuenta) as Sesion;
+  abrirSesionAuditoria(sesion.clinica.id, quienDe(sesion));
+  ponerSesion(sesion);
+  return sesion;
+}
+
 /* ---------- credenciales del demo ----------
    Exclusivo del entorno de demostración: se recuerda la contraseña de prueba en este navegador
    para que el usuario no tenga que volver a buscarla. Las cuentas reales NUNCA pasan por acá

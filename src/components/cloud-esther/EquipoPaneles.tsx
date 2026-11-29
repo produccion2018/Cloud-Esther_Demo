@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { demoMandaCorreos, invitarAlEquipoDemo } from "@/lib/cloud-esther/demo-servidor";
+import { clinicaActualId } from "@/lib/cloud-esther/auth-store";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSesion } from "@/lib/cloud-esther/auth-store";
@@ -1181,6 +1183,26 @@ export function InvitacionesEquipo({ onToast, onEditar }: { onToast: (m: string)
       }
       setEnviando(false);
     }
+    // Demo: la invitación LLEGA DE VERDAD por correo y la persona entra a esta clínica de prueba con su rol
+    let llegaA = "";
+    if (!real && demoMandaCorreos()) {
+      if (completo.length < 2) return setError("Escribí el nombre y apellido.");
+      setEnviando(true);
+      try {
+        llegaA = (
+          await invitarAlEquipoDemo({
+            nombre: completo,
+            email: limpio,
+            rol: rol === "administrador" ? "admin" : rol,
+            clinicaId: clinicaActualId() ?? "",
+          })
+        ).llegaA;
+      } catch (err) {
+        setEnviando(false);
+        return setError(err instanceof Error ? err.message : "No se pudo mandar la invitación.");
+      }
+      setEnviando(false);
+    }
     // Su ficha en el equipo (horario, matrícula, firma…)
     if (!miembros.some((m) => m.email.toLowerCase() === limpio))
       setMiembros((prev) => [
@@ -1201,7 +1223,9 @@ export function InvitacionesEquipo({ onToast, onEditar }: { onToast: (m: string)
     onToast(
       real
         ? `Listo: le mandamos el correo a ${limpio}. Si no le llega, mandale la invitación por WhatsApp desde «Todavía no entraron».`
-        : `Demo: en tu clínica le llega un correo a ${limpio} y también se la podés mandar por WhatsApp`,
+        : llegaA
+          ? `Listo: le mandamos el correo con su acceso${llegaA !== limpio ? ` (en esta prueba llega a ${llegaA})` : ` a ${limpio}`}.`
+          : `Demo: en tu clínica le llega un correo a ${limpio} y también se la podés mandar por WhatsApp`,
     );
   };
 
@@ -1281,7 +1305,19 @@ export function InvitacionesEquipo({ onToast, onEditar }: { onToast: (m: string)
               <div className="flex flex-wrap gap-1.5">
                 <button
                   className={BTN_SECUNDARIO}
-                  onClick={() => onToast(`Demo: en tu clínica se le reenvía el correo a ${m.email}`)}
+                  onClick={() => {
+                    if (!demoMandaCorreos()) return onToast(`Demo: en tu clínica se le reenvía el correo a ${m.email}`);
+                    invitarAlEquipoDemo({
+                      nombre: capitalizarNombre(nombreDe(m) || m.email.split("@")[0] || m.email),
+                      email: m.email.toLowerCase(),
+                      rol: m.role === "administrador" ? "admin" : m.role,
+                      clinicaId: clinicaActualId() ?? "",
+                    })
+                      .then((r) =>
+                        onToast(`Listo: le reenviamos el correo${r.llegaA !== m.email.toLowerCase() ? ` (en esta prueba llega a ${r.llegaA})` : ""}.`),
+                      )
+                      .catch((err: unknown) => onToast(err instanceof Error ? err.message : "No se pudo reenviar."));
+                  }}
                 >
                   <RefreshCcw className="size-3.5" />
                   Reenviar

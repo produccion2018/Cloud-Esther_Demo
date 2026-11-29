@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PublicLayout } from "@/components/site/PublicLayout";
-import { entrarCuentaDemoServidor, iniciarSesion } from "@/lib/cloud-esther/auth-store";
+import { entrarCuentaDemoServidor, entrarInvitadoDemo, iniciarSesion } from "@/lib/cloud-esther/auth-store";
 import {
   RecuperarClave,
   TarjetaDemo,
@@ -22,6 +22,7 @@ import {
 import {
   DEMO_EN_SERVIDOR,
   entrarConEnlaceDemo,
+  entrarComoInvitadoDemo,
   iniciarSesionDemoServidor,
 } from "@/lib/cloud-esther/demo-servidor";
 
@@ -61,6 +62,25 @@ function Login() {
   };
   // Enlace del demo que llegó por correo: /login#demo=<enlace>. Se lee una vez, se borra de la
   // barra de direcciones y se entra al demo.
+  // Invitado a una clínica de prueba: /login#demoinvitado=<enlace> → entra con su rol
+  useEffect(() => {
+    const m = /[#&]demoinvitado=([A-Za-z0-9_-]{20,200})/.exec(window.location.hash);
+    if (!m?.[1]) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    void entrarComoInvitadoDemo(m[1]).then((r) => {
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      entrarInvitadoDemo({
+        email: r.invitado.email,
+        nombre: r.invitado.nombre,
+        clinica: r.estado.clinica,
+        clinicaId: r.invitado.clinicaId,
+      });
+      void navigate({ to: "/demo" });
+    });
+  }, [navigate]);
   useEffect(() => {
     const m = /[#&]demo=([A-Za-z0-9_-]{20,200})/.exec(window.location.hash);
     if (!m?.[1]) return;

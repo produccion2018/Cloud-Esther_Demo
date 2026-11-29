@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import {
   ArrowDown,
@@ -676,14 +677,30 @@ function Flujos({
     onToast(
       `Ejecución ${ej.estado.toLowerCase()}: ${ej.pasos.filter((p) => p.estado === "ok").length} pasos`,
     );
+    return ej;
   };
   const ejecutarDeVerdad = async () => {
     const d = lista[disparo];
     if (!d) return;
     if (!real) {
       // Demo: corre el flujo con los datos de ejemplo y explica qué pasa en la clínica real
-      probar();
-      onToast("Demo: en la clínica real este botón manda los WhatsApp y correos de verdad, y el servidor lo ejecuta solo cada vez que pasa el evento");
+      const ej = probar();
+      const mensajes = (ej?.pasos ?? []).flatMap((p) => (p.estado === "ok" && p.mensaje ? [p.mensaje] : [])).slice(0, 3);
+      if (!demoMandaCorreos() || !mensajes.length) {
+        if (ej) onToast("Demo: en la clínica real este botón manda los WhatsApp y correos de verdad, y el servidor lo ejecuta solo cada vez que pasa el evento");
+        return;
+      }
+      // Demo: cada mensaje del flujo llega DE VERDAD (una copia al correo de quien prueba, tal cual le llega al paciente)
+      setEjecutando(true);
+      try {
+        let llegaA = "";
+        for (const m of mensajes) llegaA = (await mandarPruebaDemo(m)).llegaA;
+        onToast(`Listo: ${mensajes.length === 1 ? "el mensaje llegó" : `${mensajes.length} mensajes llegaron`} a ${llegaA}, tal cual le llega al paciente`);
+      } catch (err) {
+        onToast(err instanceof Error ? err.message : "No se pudo mandar la prueba.");
+      } finally {
+        setEjecutando(false);
+      }
       return;
     }
     if (!window.confirm(`Se va a ejecutar «${f.nombre}» DE VERDAD con «${d.titulo}» (envía los WhatsApp y correos reales). ¿Seguimos?`)) return;

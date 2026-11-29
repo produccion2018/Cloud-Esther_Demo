@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEMO_EN_SERVIDOR, enviarPedidoDemo } from "@/lib/cloud-esther/demo-servidor";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, Clock3, LifeBuoy, MessageCircle, Send, ShieldCheck } from "lucide-react";
 
@@ -210,6 +211,13 @@ function NuevoCaso({ slug, onCreado }: { slug: string | null; onCreado: (c: Caso
           urgente,
         });
       } else {
+        // Demo: el mensaje le llega DE VERDAD al equipo de Cloud Esther (panel y aviso)
+        let llego = false;
+        if (DEMO_EN_SERVIDOR) {
+          const r = await enviarPedidoDemo("informacion", `Soporte (${tipo}): ${asunto.trim()} — ${mensaje.trim()}`.slice(0, 500));
+          if (!r.ok) throw new Error(r.error ?? "No se pudo enviar.");
+          llego = true;
+        }
         const ahora = new Date().toISOString();
         c = {
           id: `demo-${Date.now()}`,
@@ -223,7 +231,9 @@ function NuevoCaso({ slug, onCreado }: { slug: string | null; onCreado: (c: Caso
               fecha: new Date(Date.now() + 1000).toISOString(),
               autor: "Equipo de Cloud Esther",
               texto:
-                "¡Hola! Recibimos tu mensaje y ya lo estamos viendo. Te respondemos por acá en menos de 24 horas hábiles. (En el demo esta respuesta es automática.)",
+                llego
+                  ? "¡Hola! Recibimos tu mensaje y ya lo estamos viendo. Te respondemos en menos de 24 horas hábiles."
+                  : "¡Hola! Recibimos tu mensaje y ya lo estamos viendo. Te respondemos por acá en menos de 24 horas hábiles. (En el demo esta respuesta es automática.)",
             },
           ],
         };

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { Bot, Loader2, MessageCircle, Send, UserRound } from "lucide-react";
 import { BTN_PRIMARIO, INPUT, hace } from "@/components/cloud-esther/rrhh/ui";
 import { enviarWhatsappBusiness, verMensajesWhatsapp, type MensajeWhatsapp } from "@/lib/clinica/api";
@@ -98,7 +99,13 @@ export function ConversacionesWhatsapp({ onToast }: { onToast: (m: string) => vo
                       ...(l ?? []),
                     ]);
                     setTexto("");
-                    onToast("Demo: en la clínica real sale desde el número de WhatsApp de la clínica");
+                    if (!demoMandaCorreos()) {
+                      onToast("Demo: en la clínica real sale desde el número de WhatsApp de la clínica");
+                      return;
+                    }
+                    void mandarPruebaDemo({ para: `${chat.nombre} (${chat.tel})`, canal: "WhatsApp", asunto: `WhatsApp a ${chat.nombre}`, texto: texto.trim() })
+                      .then((r) => onToast(`Enviado. En esta prueba te llega a ${r.llegaA}, tal cual lo recibe el paciente`))
+                      .catch((err: unknown) => onToast(err instanceof Error ? err.message : "No se pudo enviar."));
                     return;
                   }
                   setEnviando(true);

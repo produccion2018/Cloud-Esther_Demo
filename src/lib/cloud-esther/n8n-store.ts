@@ -242,6 +242,8 @@ export type PasoEjecutado = {
   titulo: string;
   resultado: string;
   estado: "ok" | "omitido" | "espera" | "error";
+  /** Prueba: el mensaje completo que sale (en el demo llega una copia real al correo de quien prueba) */
+  mensaje?: { canal: "WhatsApp" | "correo"; para: string; asunto: string; texto: string };
 };
 export type Ejecucion = {
   id: string;

@@ -558,6 +558,7 @@ export function ejecutarFlujo(
       continue;
     }
     let resultado = "";
+    let mensaje: PasoEjecutado["mensaje"];
     let e: PasoEjecutado["estado"] = "ok";
     switch (paso.tipo) {
       case "esperar":
@@ -604,12 +605,20 @@ export function ejecutarFlujo(
           const texto =
             ctx.texto || mensajeDelPaso(paso.config.mensaje, d, flujo.evento === "laboratorio_atrasado") || redactar(flujo, d);
           resultado = `Enviado a ${d.telefono}: "${texto.slice(0, 90)}${texto.length > 90 ? "…" : ""}" (simulado)`;
+          mensaje = { canal: "WhatsApp", para: `${d.paciente || "el paciente"} (${d.telefono})`, asunto: flujo.nombre, texto };
         }
         break;
       case "email":
         resultado = conectada("smtp")
           ? `Correo "${paso.config.asunto ?? ""}" enviado a ${d.paciente || "el equipo"} (simulado)`
           : "El correo (SMTP) no está conectado en n8n";
+        if (conectada("smtp"))
+          mensaje = {
+            canal: "correo",
+            para: d.paciente || "el equipo",
+            asunto: paso.config.asunto || flujo.nombre,
+            texto: ctx.texto || mensajeDelPaso(paso.config.mensaje, d, flujo.evento === "laboratorio_atrasado") || redactar(flujo, d),
+          };
         if (!conectada("smtp")) e = "error";
         break;
       case "tarea": {
@@ -689,7 +698,7 @@ export function ejecutarFlujo(
       estado = "Error";
       detenido = true;
     }
-    pasos.push({ tipo: paso.tipo, titulo, resultado, estado: e });
+    pasos.push({ tipo: paso.tipo, titulo, resultado, estado: e, ...(mensaje ? { mensaje } : {}) });
   }
 
   const ej: Ejecucion = {

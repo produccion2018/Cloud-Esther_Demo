@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { Bot, CheckCircle2, Copy, KeyRound, Link2, Loader2, Plug, RefreshCw, Send, ShieldCheck, Unplug, Workflow, XCircle } from "lucide-react";
 import { IconoWhatsApp } from "@/components/cloud-esther/IconoWhatsApp";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, Field, INPUT } from "@/components/cloud-esther/rrhh/ui";
@@ -252,8 +253,19 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
                   onClick={() =>
                     void hacer("wa-test", async () => {
                       if (demo) {
-                        await new Promise((r) => setTimeout(r, 600));
-                        onToast("Demo: en la clínica real llega un WhatsApp de prueba a ese número");
+                        if (!demoMandaCorreos()) {
+                          await new Promise((r) => setTimeout(r, 600));
+                          onToast("Demo: en la clínica real llega un WhatsApp de prueba a ese número");
+                          return;
+                        }
+                        // Demo: la prueba llega de verdad (copia a tu correo, tal cual sale por WhatsApp)
+                        const { llegaA } = await mandarPruebaDemo({
+                          para: telPrueba,
+                          canal: "WhatsApp",
+                          asunto: "WhatsApp de prueba",
+                          texto: "Hola, este es un mensaje de prueba de Cloud Esther. Si lo recibiste, el WhatsApp de la clínica funciona.",
+                        });
+                        onToast(`Listo: te mandamos la prueba a ${llegaA}, tal cual sale por WhatsApp`);
                         return;
                       }
                       await probarWhatsappBusiness(real!.slug, telPrueba);

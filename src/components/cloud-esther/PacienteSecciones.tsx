@@ -1,4 +1,5 @@
 import { numeroWhatsApp } from "@/lib/clinica/whatsapp";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { ElegirPlantilla, fechaDesdeTexto } from "@/components/cloud-esther/pacientes/PlantillasEvolucion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -6561,7 +6562,7 @@ function RecetasSec({ datos, cambiar, onToast, contexto }: PropsSeccion) {
             onSubmit={async ({ email, asunto, mensaje }) => {
               const r = recetaEnvio;
               // En el demo (sin clínica real) no hay servidor que mande el correo.
-              if (!slug) {
+              if (!slug && !demoMandaCorreos()) {
                 setEnviarId(null);
                 onToast(`${r.numero}: el envío por correo funciona en la clínica real`);
                 return;
@@ -6574,6 +6575,22 @@ function RecetasSec({ datos, cambiar, onToast, contexto }: PropsSeccion) {
                 return;
               }
               const archivoBase64 = await blobABase64(blob);
+              if (!slug) {
+                // Demo: llega de verdad (con el PDF) al correo de quien prueba, tal cual le llega al paciente
+                try {
+                  const { llegaA } = await mandarPruebaDemo({
+                    para: `${contexto?.paciente || "el paciente"} (${email})`,
+                    asunto,
+                    texto: mensaje || `Receta ${r.numero}`,
+                    adjunto: { nombre: `receta-${r.numero}.pdf`.replace(/[^\w .()-]/g, "-"), base64: archivoBase64 },
+                  });
+                  setEnviarId(null);
+                  onToast(`${r.numero}: receta enviada. En esta prueba llega a ${llegaA}`);
+                } catch (err) {
+                  onToast(err instanceof Error ? `No se pudo enviar: ${err.message}` : "No se pudo enviar la receta.");
+                }
+                return;
+              }
               try {
                 await pedirAClinica(slug, "POST", "/recetas/enviar", {
                   para: email,

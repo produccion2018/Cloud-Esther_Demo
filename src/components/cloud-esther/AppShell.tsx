@@ -30,7 +30,7 @@ import { cerrarSesion, useSesion } from "@/lib/cloud-esther/auth-store";
 import { registrarModuloDemo } from "@/lib/cloud-esther/demo-seguimiento";
 // Reloj del demo: solo con servidor (Etapa 3a). Sin servidor no se muestra nada.
 import { ContadorDemo, ControlSesionDemo } from "@/components/cloud-esther/ControlDemo";
-import { DEMO_EN_SERVIDOR } from "@/lib/cloud-esther/demo-servidor";
+import { DEMO_EN_SERVIDOR, useRolInvitadoDemo } from "@/lib/cloud-esther/demo-servidor";
 import { registrarActividadAuditoria } from "@/lib/cloud-esther/auditoria-store";
 // Clínica real (Etapa 8b): mismas pantallas, sus datos en el servidor, menú según el rol
 import {
@@ -217,6 +217,7 @@ function SubList({
 function NavList({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const { plan, disabled } = useCloudEsther();
   const real = useClinicaReal();
+  const rolInv = useRolInvitadoDemo(); // invitado a la clínica de prueba: ve lo de su rol
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   // Módulos adicionales comprados: al agregarlos aparecen en el menú sin recargar.
@@ -239,7 +240,7 @@ function NavList({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
         const visible = items.filter(
           (m) =>
             (availableIn(m, plan) || m.id === "automatizaciones") &&
-            (!real || puedeVer(real.rol, m.id, real.sesion.usuario.modulos)),
+            (real ? puedeVer(real.rol, m.id, real.sesion.usuario.modulos) : !rolInv || puedeVer(rolInv, m.id, null)),
         );
         if (!visible.length) return null;
 
@@ -415,7 +416,7 @@ function NavList({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
         );
       })}
       {/* Clínica real: Tu cuenta. Demo: la administración de la clínica con el equipo de ejemplo. */}
-      {(real || montado) && (
+      {(real || (montado && (!rolInv || rolInv === "admin"))) && (
         <div>
           <p className="flex items-center gap-2 px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/45">
             <span className="h-1 w-3 rounded-full bg-gradient-to-r from-primary to-fuchsia-500" />
@@ -706,10 +707,12 @@ function IndicadorGuardado() {
 /* Clínica real: el Administrador pasa del Centro de operaciones a Administración (mismos datos) */
 function VistaDelDueno() {
   const real = useClinicaReal();
+  const rolInv = useRolInvitadoDemo();
   // Demo: se muestran las dos vistas (Centro de operaciones y Administración) igual que en una clínica real
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
   if (real) return real.rol === "admin" ? <CambiarVista actual="centro" className="mb-3 px-3" /> : null;
+  if (rolInv && rolInv !== "admin") return null; // invitado del demo sin rol de Administrador
   return montado ? <CambiarVista actual="centro" demo className="mb-3 px-3" /> : null;
 }
 
@@ -931,6 +934,7 @@ function UsuarioMovil() {
 function BarraInferior({ onMas }: { onMas: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const real = useClinicaReal();
+  const rolInv = useRolInvitadoDemo(); // invitado a la clínica de prueba: ve lo de su rol
   const { sinLeer } = useNotificaciones();
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
@@ -941,7 +945,9 @@ function BarraInferior({ onMas }: { onMas: () => void }) {
     { to: "/demo/notificaciones", label: "Avisos", icon: Bell },
   ].filter(
     (it) =>
-      !real || puedeVer(real.rol, MODULES.find((m) => m.path === it.to)?.id ?? "dashboard", real.sesion.usuario.modulos),
+      real
+        ? puedeVer(real.rol, MODULES.find((m) => m.path === it.to)?.id ?? "dashboard", real.sesion.usuario.modulos)
+        : !rolInv || puedeVer(rolInv, MODULES.find((m) => m.path === it.to)?.id ?? "dashboard", null),
   );
   return (
     <nav
@@ -1309,6 +1315,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const settings = useClinicSettings(clinic);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const real = useClinicaReal();
+  const rolInv = useRolInvitadoDemo(); // invitado a la clínica de prueba: ve lo de su rol
   const { sesion } = useSesion();
   // Unificación profunda del equipo: da de alta en el equipo clínico a la gente
   // de Acceso que todavía no tenga perfil (additivo y seguro). Así aparecen en
@@ -1503,7 +1510,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           ) : subBloqueada ? (
             <ModuloNoIncluido label={subBloqueada.label} minPlan={subBloqueada.minPlan} />
-          ) : real && modulo && !puedeVer(real.rol, modulo.id, real.sesion.usuario.modulos) ? (
+          ) : modulo &&
+            (real ? !puedeVer(real.rol, modulo.id, real.sesion.usuario.modulos) : !!rolInv && !puedeVer(rolInv, modulo.id, null)) ? (
             <AvisoClinica
               titulo="No tenés acceso a este módulo"
               texto="Lo maneja otra persona de tu clínica. Si lo necesitás, pedíselo al Administrador."

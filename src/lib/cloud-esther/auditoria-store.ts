@@ -66,6 +66,10 @@ export type SesionAuditoria = {
   ip?: string | null;
   /** Duración en segundos, guardada al cerrar la sesión. */
   duracionSeg?: number;
+  /** Clínica real: el servidor dice si sigue abierta (vence a las 2 h sin uso) */
+  abiertaServidor?: boolean;
+  /** Clínica real: es la sesión desde la que se está mirando */
+  esta?: boolean;
 };
 
 type Registro = { sesiones: SesionAuditoria[]; eventos: EventoAuditoria[] };
@@ -252,6 +256,7 @@ export function registrarActividadAuditoria(
 
 /** Estado de una sesión: abierta, vencida por inactividad o cerrada. */
 export function estadoSesion(s: SesionAuditoria): "Activa" | "Vencida" | "Cerrada" {
+  if (s.abiertaServidor) return "Activa";
   if (s.fin) return s.cierre === "Vencida" ? "Vencida" : "Cerrada";
   return Date.now() - new Date(s.ultimaActividad).getTime() > VENCIMIENTO_SESION_MS
     ? "Vencida"

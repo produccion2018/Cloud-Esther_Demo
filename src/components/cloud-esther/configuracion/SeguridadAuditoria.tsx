@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -29,6 +29,149 @@ import {
 } from "@/lib/cloud-esther/auditoria-store";
 import { InicioSesionCorporativo } from "@/components/cloud-esther/InicioSesionCorporativo";
 import { Seleccion } from "@/components/ui/seleccion";
+import { useClinicaReal } from "@/lib/clinica/modo-clinica";
+import {
+  cerrarSesionRemota,
+  cerrarSesionesDePersona,
+  quitarDosPasosDePersona,
+  verActividad,
+  verSeguridad,
+  type ActividadEquipo,
+  type SeguridadServidor,
+} from "@/lib/clinica/api";
+
+/* ── Clínica real: lo que registró el SERVIDOR (sesiones, accesos, intentos y cambios) ── */
+const NOMBRE_MOTIVO: Record<string, string> = {
+  clave_incorrecta: "Contraseña o código incorrecto",
+  email_desconocido: "Correo que no es del equipo",
+  inactivo: "Usuario desactivado",
+  bloqueado: "Bloqueado por muchos intentos",
+};
+function detalleCambio(d: Record<string, { a: number; m: number; b: number }> | null) {
+  if (!d) return { tipo: "Modificación" as TipoEventoAuditoria, texto: "Guardó cambios" };
+  let a = 0;
+  let m = 0;
+  let b = 0;
+  const partes = Object.entries(d).map(([k, v]) => {
+    a += v.a;
+    m += v.m;
+    b += v.b;
+    return [
+      v.a && `${v.a} alta${v.a === 1 ? "" : "s"}`,
+      v.m && `${v.m} cambio${v.m === 1 ? "" : "s"}`,
+      v.b && `${v.b} baja${v.b === 1 ? "" : "s"}`,
+    ]
+      .filter(Boolean)
+      .join(", ")
+      .replace(/^/, `${k}: `);
+  });
+  const tipo: TipoEventoAuditoria =
+    b && !a && !m ? "Baja" : a && !m && !b ? "Alta" : "Modificación";
+  return { tipo, texto: partes.join(" · ") || "Guardó cambios" };
+}
+function useRegistroServidor(slug: string | null) {
+  const [seg, setSeg] = useState<SeguridadServidor | null>(null);
+  const [act, setAct] = useState<ActividadEquipo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const recargar = useCallback(() => {
+    if (!slug) return;
+    verSeguridad(slug, 90)
+      .then(setSeg)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "No se pudo cargar."));
+    verActividad(slug, 30)
+      .then(setAct)
+      .catch(() => setAct(null));
+  }, [slug]);
+  useEffect(() => recargar(), [recargar]);
+  const registro = useMemo(() => {
+    if (!seg) return null;
+    const sesiones: SesionAuditoria[] = seg.sesiones.map((x) => ({
+      id: x.id,
+      usuario: x.usuario,
+      email: x.email,
+      rol: x.rol,
+      inicio: x.inicio,
+      ultimaActividad: x.ultimaActividad,
+      fin: x.abierta ? null : x.fin,
+      cierre: x.abierta ? null : /inactividad|venci/i.test(x.motivo ?? "") ? "Vencida" : "Manual",
+      dispositivo: x.dispositivo.charAt(0).toUpperCase() + x.dispositivo.slice(1),
+      sistema: x.sistema,
+      navegador: x.navegador,
+      ip: x.ip,
+      abiertaServidor: x.abierta,
+      esta: x.esta,
+      ...(x.fin
+        ? {
+            duracionSeg: Math.round(
+              (new Date(x.fin).getTime() - new Date(x.inicio).getTime()) / 1000,
+            ),
+          }
+        : {}),
+    }));
+    const personas = new Map((act?.personas ?? []).map((p) => [p.id, p]));
+    const deSeg = new Map(seg.personas.map((p) => [p.id, p]));
+    const eventos: EventoAuditoria[] = [
+      ...seg.fallidos.map((f, i) => ({
+        id: `f-${i}-${f.fecha}`,
+        fecha: f.fecha,
+        tipo: "Intento fallido" as TipoEventoAuditoria,
+        usuario: seg.personas.find((p) => p.email === f.email)?.nombre ?? f.email,
+        email: f.email,
+        rol: seg.personas.find((p) => p.email === f.email)?.rol ?? "—",
+        accion: NOMBRE_MOTIVO[f.motivo] ?? "Ingreso fallido",
+        modulo: "Acceso",
+        resultado: (f.motivo === "bloqueado"
+          ? "Denegado"
+          : "Fallido") as EventoAuditoria["resultado"],
+        ip: f.ip,
+      })),
+      ...(act?.eventos ?? []).map((e) => {
+        const p = personas.get(e.personaId);
+        const ps = deSeg.get(e.personaId);
+        const base = {
+          id: e.id,
+          fecha: e.fecha,
+          usuario: p?.nombre ?? ps?.nombre ?? "—",
+          email: ps?.email ?? "",
+          rol: p?.rolNombre ?? ps?.rol ?? "—",
+          resultado: "Correcto" as const,
+        };
+        if (e.tipo === "ingreso")
+          return {
+            ...base,
+            tipo: "Inicio de sesión" as TipoEventoAuditoria,
+            accion: "Ingresó",
+            modulo: "Acceso",
+          };
+        if (e.tipo === "salida")
+          return {
+            ...base,
+            tipo: "Cierre de sesión" as TipoEventoAuditoria,
+            accion: e.motivo ? `Salió (${e.motivo})` : "Salió",
+            modulo: "Acceso",
+          };
+        if (e.tipo === "consulta")
+          return {
+            ...base,
+            tipo: "Acceso a módulo" as TipoEventoAuditoria,
+            accion: e.motivo ? `Abrió ${e.motivo}` : "Abrió una ficha clínica",
+            modulo: e.modulo ?? "Historia clínica",
+          };
+        if (e.tipo === "comunicado")
+          return {
+            ...base,
+            tipo: "Alta" as TipoEventoAuditoria,
+            accion: "Mandó un comunicado al equipo",
+            modulo: "Comunicación interna",
+          };
+        const d = detalleCambio(e.detalle);
+        return { ...base, tipo: d.tipo, accion: d.texto, modulo: e.modulo ?? "—" };
+      }),
+    ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return { sesiones, eventos };
+  }, [seg, act]);
+  return { seg, registro, error, recargar };
+}
 
 /* Ubicación: src/components/cloud-esther/configuracion/SeguridadAuditoria.tsx
    Configuración → Seguridad (Plus y Enterprise): todo lo de auditoría en un solo lugar.
@@ -77,8 +220,22 @@ type Props = {
 };
 
 export function SeguridadAuditoria({ plan, settings, actualizar, onToast }: Props) {
-  const { clinicId } = useSesion();
-  const registro = useAuditoria(clinicId ?? "sin-sesion");
+  const sesionDemo = useSesion();
+  const real = useClinicaReal();
+  const clinicId = real ? real.slug : sesionDemo.clinicId;
+  const local = useAuditoria(sesionDemo.clinicId ?? "sin-sesion");
+  const servidor = useRegistroServidor(real && real.rol === "admin" ? real.slug : null);
+  const registro = real ? (servidor.registro ?? { sesiones: [], eventos: [] }) : local;
+  const cerrarUna = async (id: string) => {
+    if (!real) return;
+    try {
+      await cerrarSesionRemota(real.slug, id);
+      onToast("Sesión cerrada: esa persona tiene que volver a ingresar");
+      servidor.recargar();
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "No se pudo cerrar");
+    }
+  };
   const [sub, setSub] = useState<Sub>("resumen");
 
   return (
@@ -111,11 +268,20 @@ export function SeguridadAuditoria({ plan, settings, actualizar, onToast }: Prop
                 evento sin exponer información sensible.
               </Dato>
             </div>
-            <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-              <Info className="mt-0.5 size-3.5 shrink-0" />
-              Demo: se registra lo que ocurre en este navegador. La dirección IP y la ubicación
-              aproximada las agrega el servidor cuando Cloud Esther esté conectado al backend.
-            </p>
+            {real ? (
+              <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
+                Lo registra el servidor de Cloud Esther: no se puede borrar ni cambiar desde ningún
+                navegador. Muestra los últimos 90 días de accesos y 30 de cambios.
+                {servidor.error ? ` (${servidor.error})` : ""}
+              </p>
+            ) : (
+              <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                <Info className="mt-0.5 size-3.5 shrink-0" />
+                Demo: se registra lo que ocurre en este navegador. En tu clínica real lo registra el
+                servidor, con la dirección IP de cada ingreso.
+              </p>
+            )}
           </div>
         </div>
         <nav
@@ -149,7 +315,10 @@ export function SeguridadAuditoria({ plan, settings, actualizar, onToast }: Prop
       ) : sub === "resumen" ? (
         <Resumen sesiones={registro.sesiones} eventos={registro.eventos} onIr={setSub} />
       ) : sub === "sesiones" ? (
-        <SesionesActivas sesiones={registro.sesiones} />
+        <SesionesActivas
+          sesiones={registro.sesiones}
+          {...(real ? { onCerrar: (id: string) => void cerrarUna(id) } : {})}
+        />
       ) : sub === "accesos" ? (
         <HistorialAccesos sesiones={registro.sesiones} />
       ) : sub === "actividad" ? (
@@ -161,6 +330,9 @@ export function SeguridadAuditoria({ plan, settings, actualizar, onToast }: Prop
           actualizar={actualizar}
           onToast={onToast}
           clinicId={clinicId}
+          servidor={
+            real ? { slug: real.slug, datos: servidor.seg, recargar: servidor.recargar } : null
+          }
         />
       )}
     </div>
@@ -370,7 +542,13 @@ function EstadoPill({ estado }: { estado: ReturnType<typeof estadoSesion> }) {
   );
 }
 
-function SesionesActivas({ sesiones }: { sesiones: SesionAuditoria[] }) {
+function SesionesActivas({
+  sesiones,
+  onCerrar,
+}: {
+  sesiones: SesionAuditoria[];
+  onCerrar?: (id: string) => void;
+}) {
   const activas = sesiones.filter((s) => estadoSesion(s) === "Activa");
   if (!activas.length)
     return (
@@ -384,7 +562,7 @@ function SesionesActivas({ sesiones }: { sesiones: SesionAuditoria[] }) {
       <p className="text-sm font-semibold">Sesiones abiertas</p>
       <p className="text-xs text-muted-foreground">
         El tiempo es provisional: la duración final se conoce cuando la persona cierra sesión o la
-        sesión vence (30 minutos sin actividad).
+        sesión vence por falta de uso.
       </p>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {activas.map((s) => (
@@ -406,6 +584,21 @@ function SesionesActivas({ sesiones }: { sesiones: SesionAuditoria[] }) {
               <Campo k="Dispositivo" v={`${s.dispositivo} · ${s.sistema} · ${s.navegador}`} />
               <Campo k="IP registrada" v={s.ip ?? IP_PENDIENTE} />
             </dl>
+            {onCerrar &&
+              (s.esta ? (
+                <p className="mt-2 text-[11px] font-semibold text-primary">Es esta sesión</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`¿Cerrar la sesión de ${s.usuario} en ${s.dispositivo}?`))
+                      onCerrar(s.id);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/10"
+                >
+                  <X className="size-3.5" /> Cerrar esta sesión
+                </button>
+              ))}
           </div>
         ))}
       </div>
@@ -826,7 +1019,30 @@ function Detalle({
 
 const RETENCION = [90, 180, 365, 730];
 
-function Ajustes({ plan, settings, actualizar, onToast, clinicId }: Props & { clinicId: string }) {
+type ServidorAjustes = {
+  slug: string;
+  datos: SeguridadServidor | null;
+  recargar: () => void;
+} | null;
+
+function Ajustes({
+  plan,
+  settings,
+  actualizar,
+  onToast,
+  clinicId,
+  servidor,
+}: Props & { clinicId: string; servidor: ServidorAjustes }) {
+  if (servidor)
+    return (
+      <AjustesServidor
+        servidor={servidor}
+        onToast={onToast}
+        plan={plan}
+        settings={settings}
+        actualizar={actualizar}
+      />
+    );
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <div className={CARD}>
@@ -928,7 +1144,7 @@ function Ajustes({ plan, settings, actualizar, onToast, clinicId }: Props & { cl
                 "Bloqueo por intentos fallidos",
                 "Bloquea la cuenta tras varios intentos con contraseña incorrecta.",
               ],
-              ["Cierre por inactividad", "Cierra la sesión tras 30 minutos sin uso."],
+              ["Cierre por inactividad", "Cierra la sesión tras un tiempo sin uso."],
             ].map(([t, d]) => (
               <li
                 key={t}
@@ -938,9 +1154,158 @@ function Ajustes({ plan, settings, actualizar, onToast, clinicId }: Props & { cl
                   <span className="block font-semibold">{t}</span>
                   <span className="text-muted-foreground">{d}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
-                  Pendiente de backend
+                <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
+                  En tu clínica real
                 </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className={CARD}>
+          <InicioSesionCorporativo
+            plan={plan}
+            settings={settings}
+            actualizar={actualizar}
+            onToast={onToast}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Clínica real: protección del acceso y verificación en dos pasos del equipo ── */
+function AjustesServidor({
+  servidor,
+  onToast,
+  plan,
+  settings,
+  actualizar,
+}: {
+  servidor: NonNullable<ServidorAjustes>;
+  onToast: (m: string) => void;
+  plan: PlanId;
+  settings: ClinicSettings;
+  actualizar: Props["actualizar"];
+}) {
+  const d = servidor.datos;
+  const pol = d?.politica;
+  const proteccion: [string, string][] = [
+    [
+      "Verificación en dos pasos",
+      "Cada persona la activa en Mi cuenta con una app de códigos. Abajo ves quién la tiene.",
+    ],
+    [
+      "Bloqueo por intentos fallidos",
+      pol
+        ? `Después de ${pol.intentosAntesDeBloquear} intentos con contraseña o código incorrecto, ese correo queda bloqueado ${pol.minutosDeBloqueo} minutos.`
+        : "Bloquea la cuenta tras varios intentos.",
+    ],
+    [
+      "Cierre por inactividad",
+      pol
+        ? `La sesión se cierra sola a las ${pol.horasSinUsoParaCerrar} horas sin uso y dura como máximo ${pol.horasMaximasDeSesion} horas.`
+        : "Cierra la sesión sin uso.",
+    ],
+    [
+      "Límite de dispositivos",
+      "Cada persona puede tener abiertas las sesiones que permite tu plan; al pasarse se cierra la más vieja.",
+    ],
+    [
+      "Contraseñas protegidas",
+      "Se guardan con un hash fuerte (scrypt): ni Cloud Esther puede leerlas.",
+    ],
+    [
+      "Datos cifrados",
+      "Los datos de la clínica se guardan cifrados y separados de los de las demás clínicas.",
+    ],
+  ];
+  const accion = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      onToast(ok);
+      servidor.recargar();
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "No se pudo");
+    }
+  };
+  const conDosPasos = d?.personas.filter((p) => p.dosPasos).length ?? 0;
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <div className={CARD}>
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldCheck className="size-4 text-primary" /> Protección del acceso
+        </p>
+        <ul className="mt-3 space-y-2 text-xs">
+          {proteccion.map(([t, txt]) => (
+            <li
+              key={t}
+              className="flex items-start justify-between gap-3 rounded-xl border border-border/70 p-3"
+            >
+              <span>
+                <span className="block font-semibold">{t}</span>
+                <span className="text-muted-foreground">{txt}</span>
+              </span>
+              <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                Activo
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="space-y-4">
+        <div className={CARD}>
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <KeyRound className="size-4 text-primary" /> Verificación en dos pasos del equipo
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {d ? `${conDosPasos} de ${d.personas.length} personas la tienen activa.` : "Cargando…"}{" "}
+            Recomendado para quien ve cobros o datos de pacientes.
+          </p>
+          <ul className="mt-3 divide-y divide-border/60 text-xs">
+            {(d?.personas ?? []).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{p.nombre}</span>
+                  <span className="text-muted-foreground">{p.rol}</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${p.dosPasos ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}
+                >
+                  {p.dosPasos ? "Dos pasos activa" : "Solo contraseña"}
+                </span>
+                <button
+                  type="button"
+                  className="rounded-lg px-2 py-1 font-semibold text-primary hover:bg-primary/10"
+                  onClick={() => {
+                    if (window.confirm(`¿Cerrar todas las sesiones de ${p.nombre}?`))
+                      void accion(
+                        () => cerrarSesionesDePersona(servidor.slug, p.id),
+                        `Se cerraron las sesiones de ${p.nombre}`,
+                      );
+                  }}
+                >
+                  Cerrar sus sesiones
+                </button>
+                {p.dosPasos && (
+                  <button
+                    type="button"
+                    className="rounded-lg px-2 py-1 font-semibold text-destructive hover:bg-destructive/10"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `¿Quitarle la verificación en dos pasos a ${p.nombre}? Hacelo solo si perdió el celular.`,
+                        )
+                      )
+                        void accion(
+                          () => quitarDosPasosDePersona(servidor.slug, p.id),
+                          `Listo: ${p.nombre} vuelve a ingresar solo con su contraseña`,
+                        );
+                    }}
+                  >
+                    Quitar (perdió el celular)
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -1,5 +1,15 @@
-import { Building2, Check, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  Building2,
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { MensajeError } from "@/components/clinica/marco";
@@ -7,7 +17,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { cambiarClaveClinica, problemaClaveClinica, type SesionClinica } from "@/lib/clinica/api";
+import {
+  cambiarClaveClinica,
+  cerrarOtrasSesiones,
+  confirmarDosPasos,
+  iniciarDosPasos,
+  problemaClaveClinica,
+  quitarDosPasos,
+  verDosPasos,
+  type EstadoDosPasos,
+  type SesionClinica,
+} from "@/lib/clinica/api";
 
 /* Ubicación: src/components/clinica/mi-cuenta.tsx
    MI CUENTA: mi tarjeta (nombre, rol, correo, clínica) y cambiar mi contraseña,
@@ -99,8 +119,16 @@ export function MiCuentaClinica({ slug, sesion }: { slug: string; sesion: Sesion
           </span>
 
           <dl className="mt-6 space-y-2">
-            <Dato icono={<Mail className="h-4 w-4" />} titulo="Correo con el que ingresás" valor={sesion.usuario.email} />
-            <Dato icono={<Building2 className="h-4 w-4" />} titulo="Clínica" valor={sesion.clinica.nombre} />
+            <Dato
+              icono={<Mail className="h-4 w-4" />}
+              titulo="Correo con el que ingresás"
+              valor={sesion.usuario.email}
+            />
+            <Dato
+              icono={<Building2 className="h-4 w-4" />}
+              titulo="Clínica"
+              valor={sesion.clinica.nombre}
+            />
           </dl>
           <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
             Para cambiar tu nombre, tu correo o tu rol, pedíselo al Administrador de tu clínica.
@@ -126,7 +154,13 @@ export function MiCuentaClinica({ slug, sesion }: { slug: string; sesion: Sesion
         </div>
 
         <div className="mt-7 space-y-5">
-          <CampoClave id="actual" label="Contraseña actual" value={actual} onChange={setActual} autoComplete="current-password" />
+          <CampoClave
+            id="actual"
+            label="Contraseña actual"
+            value={actual}
+            onChange={setActual}
+            autoComplete="current-password"
+          />
 
           <div className="h-px bg-border/70" />
 
@@ -138,11 +172,16 @@ export function MiCuentaClinica({ slug, sesion }: { slug: string; sesion: Sesion
                 {[1, 2, 3, 4].map((n) => (
                   <span
                     key={n}
-                    className={cn("h-1.5 rounded-full transition-colors duration-300", n <= f.nivel ? f.color : "bg-muted")}
+                    className={cn(
+                      "h-1.5 rounded-full transition-colors duration-300",
+                      n <= f.nivel ? f.color : "bg-muted",
+                    )}
                   />
                 ))}
               </div>
-              <span className="w-20 text-right text-xs font-semibold text-muted-foreground">{f.texto}</span>
+              <span className="w-20 text-right text-xs font-semibold text-muted-foreground">
+                {f.texto}
+              </span>
             </div>
             <ul className="flex flex-wrap gap-2">
               {reglas(nueva).map((r) => (
@@ -150,10 +189,17 @@ export function MiCuentaClinica({ slug, sesion }: { slug: string; sesion: Sesion
                   key={r.texto}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors duration-300",
-                    r.ok ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground",
+                    r.ok
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-muted text-muted-foreground",
                   )}
                 >
-                  <Check className={cn("h-3.5 w-3.5 transition-opacity", r.ok ? "opacity-100" : "opacity-40")} />
+                  <Check
+                    className={cn(
+                      "h-3.5 w-3.5 transition-opacity",
+                      r.ok ? "opacity-100" : "opacity-40",
+                    )}
+                  />
                   {r.texto}
                 </li>
               ))}
@@ -161,22 +207,329 @@ export function MiCuentaClinica({ slug, sesion }: { slug: string; sesion: Sesion
           </div>
 
           <div className="space-y-2">
-            <CampoClave id="repetir" label="Repetir contraseña nueva" value={repetir} onChange={setRepetir} />
+            <CampoClave
+              id="repetir"
+              label="Repetir contraseña nueva"
+              value={repetir}
+              onChange={setRepetir}
+            />
             {repetir.length > 0 && (
-              <p className={cn("text-xs font-medium", coinciden ? "text-emerald-600" : "text-destructive")}>
+              <p
+                className={cn(
+                  "text-xs font-medium",
+                  coinciden ? "text-emerald-600" : "text-destructive",
+                )}
+              >
                 {coinciden ? "Coinciden." : "Todavía no coinciden."}
               </p>
             )}
           </div>
 
           {error && <MensajeError>{error}</MensajeError>}
-          <Button type="submit" className="ce-boton h-12 w-full rounded-full text-base" disabled={cargando}>
+          <Button
+            type="submit"
+            className="ce-boton h-12 w-full rounded-full text-base"
+            disabled={cargando}
+          >
             {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Guardar contraseña
           </Button>
         </div>
       </form>
+
+      <DosPasos slug={slug} />
     </div>
+  );
+}
+
+/* ───────────── Verificación en dos pasos + cerrar mis otras sesiones ───────────── */
+function DosPasos({ slug }: { slug: string }) {
+  const [estado, setEstado] = useState<EstadoDosPasos | null>(null);
+  const [alta, setAlta] = useState<{ secreto: string; qr: string } | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [recuperacion, setRecuperacion] = useState<string[] | null>(null);
+  const [quitando, setQuitando] = useState(false);
+  const [clave, setClave] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(false);
+  useEffect(() => {
+    verDosPasos(slug)
+      .then(setEstado)
+      .catch(() => setEstado(null));
+  }, [slug]);
+  if (!estado) return null;
+
+  const empezar = async () => {
+    setError(null);
+    setCargando(true);
+    try {
+      const r = await iniciarDosPasos(slug);
+      const QR = (await import("qrcode")).default;
+      const qr = await QR.toDataURL(r.uri, { margin: 1, width: 220 });
+      setAlta({ secreto: r.secreto, qr });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo empezar.");
+    } finally {
+      setCargando(false);
+    }
+  };
+  const confirmar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(codigo.trim()))
+      return setError("Escribí los 6 números que muestra tu app.");
+    setError(null);
+    setCargando(true);
+    try {
+      const r = await confirmarDosPasos(slug, codigo.trim());
+      setRecuperacion(r.codigosRecuperacion);
+      setAlta(null);
+      setCodigo("");
+      setEstado({
+        activa: true,
+        desde: new Date().toISOString(),
+        codigosRestantes: r.codigosRecuperacion.length,
+      });
+      toast.success("Listo: tu cuenta tiene verificación en dos pasos");
+    } catch (e2) {
+      setError(e2 instanceof Error ? e2.message : "No se pudo activar.");
+    } finally {
+      setCargando(false);
+    }
+  };
+  const quitar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!clave) return setError("Escribí tu contraseña.");
+    setError(null);
+    setCargando(true);
+    try {
+      await quitarDosPasos(slug, clave);
+      setEstado({ activa: false, desde: null, codigosRestantes: 0 });
+      setQuitando(false);
+      setClave("");
+      toast.success("Se quitó la verificación en dos pasos");
+    } catch (e2) {
+      setError(e2 instanceof Error ? e2.message : "No se pudo quitar.");
+    } finally {
+      setCargando(false);
+    }
+  };
+  const cerrarOtras = async () => {
+    try {
+      const r = await cerrarOtrasSesiones(slug);
+      toast.success(
+        r.cerradas
+          ? `Listo: se cerraron ${r.cerradas} ${r.cerradas === 1 ? "sesión" : "sesiones"} en otros dispositivos`
+          : "No tenías otras sesiones abiertas",
+      );
+    } catch (e2) {
+      toast.error(e2 instanceof Error ? e2.message : "No se pudo.");
+    }
+  };
+
+  return (
+    <section className="ce-tarjeta p-6 sm:p-8 lg:col-span-2">
+      <div className="flex flex-wrap items-start gap-4">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-[0_10px_22px_-12px_rgba(76,29,149,0.85)]"
+          style={{ background: "var(--gradient-brand)" }}
+        >
+          <ShieldCheck className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-extrabold tracking-tight">Verificación en dos pasos</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Además de tu contraseña, al ingresar te pide un código de 6 números de tu celular. Si
+            alguien averigua tu contraseña, igual no puede entrar.
+          </p>
+        </div>
+        <span
+          className={cn(
+            "rounded-full px-3 py-1 text-xs font-bold",
+            estado.activa
+              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+              : "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+          )}
+        >
+          {estado.activa ? "Activa" : "Sin activar"}
+        </span>
+      </div>
+
+      <div className="mt-6 space-y-4">
+        {recuperacion && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4">
+            <p className="text-sm font-bold">Guardá estos códigos de recuperación</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Si perdés el celular, cada uno te deja entrar una vez. Se muestran solo ahora:
+              anotalos o sacales una foto y guardala en un lugar seguro.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-4">
+              {recuperacion.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-xl bg-white px-3 py-2 text-center ring-1 ring-amber-500/20 dark:bg-card"
+                >
+                  {c}
+                </span>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 rounded-full text-xs"
+                onClick={() => {
+                  navigator.clipboard?.writeText(recuperacion.join("\n")).catch(() => {});
+                  toast.success("Códigos copiados");
+                }}
+              >
+                Copiar los códigos
+              </Button>
+              <Button
+                type="button"
+                className="ce-boton h-9 rounded-full text-xs"
+                onClick={() => setRecuperacion(null)}
+              >
+                Ya los guardé
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!estado.activa && !alta && (
+          <Button
+            type="button"
+            className="ce-boton h-11 rounded-full px-6"
+            onClick={() => void empezar()}
+            disabled={cargando}
+          >
+            {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Activar la verificación en dos pasos
+          </Button>
+        )}
+
+        {alta && (
+          <form
+            onSubmit={confirmar}
+            className="grid gap-5 rounded-2xl border border-primary/15 bg-primary/[0.03] p-4 sm:grid-cols-[220px_1fr] sm:p-5"
+            noValidate
+          >
+            <img
+              src={alta.qr}
+              alt="Código QR para tu app de códigos"
+              className="mx-auto size-[200px] rounded-2xl bg-white p-2 shadow-sm sm:size-[220px]"
+            />
+            <div className="space-y-3 text-sm">
+              <p className="font-semibold">1. En tu celular, abrí una app de códigos</p>
+              <p className="text-xs text-muted-foreground">
+                Google Authenticator, Microsoft Authenticator o 1Password. Son gratis.
+              </p>
+              <p className="font-semibold">2. Escaneá este código QR</p>
+              <p className="text-xs text-muted-foreground">
+                ¿No podés escanear? Cargá esta clave a mano:{" "}
+                <span className="break-all font-mono text-foreground">{alta.secreto}</span>
+              </p>
+              <p className="font-semibold">3. Escribí los 6 números que te muestra</p>
+              <Input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="h-12 max-w-[220px] rounded-2xl text-center font-mono text-xl tracking-[0.35em]"
+                aria-label="Código de 6 números"
+              />
+              {error && <MensajeError>{error}</MensajeError>}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  className="ce-boton h-11 rounded-full px-6"
+                  disabled={cargando}
+                >
+                  {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Activar
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-full"
+                  onClick={() => setAlta(null)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {estado.activa && !quitando && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-muted-foreground">
+              Te quedan <b className="text-foreground">{estado.codigosRestantes}</b> códigos de
+              recuperación.
+            </span>
+            <button
+              type="button"
+              onClick={() => setQuitando(true)}
+              className="text-xs font-semibold text-destructive hover:underline"
+            >
+              Quitar la verificación en dos pasos
+            </button>
+          </div>
+        )}
+        {estado.activa && quitando && (
+          <form
+            onSubmit={quitar}
+            className="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/[0.04] p-4"
+            noValidate
+          >
+            <p className="text-sm font-semibold">Para quitarla, escribí tu contraseña</p>
+            <CampoClave
+              id="clave-quitar"
+              label="Contraseña"
+              value={clave}
+              onChange={setClave}
+              autoComplete="current-password"
+            />
+            {error && <MensajeError>{error}</MensajeError>}
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                variant="destructive"
+                className="h-10 rounded-full"
+                disabled={cargando}
+              >
+                Quitar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-full"
+                onClick={() => setQuitando(false)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </form>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+          <div className="text-sm">
+            <p className="font-semibold">¿Dejaste la sesión abierta en otro lado?</p>
+            <p className="text-xs text-muted-foreground">
+              Cerrala en todas las otras computadoras y celulares. Esta queda abierta.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-full"
+            onClick={() => void cerrarOtras()}
+          >
+            Cerrar en los otros dispositivos
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }
 

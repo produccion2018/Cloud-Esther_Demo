@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft, Eye, EyeOff, Loader2, LockKeyhole, Mail, MailCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, LockKeyhole, Mail, MailCheck, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import {
   CLINICA_CON_SERVIDOR,
   entrarComoSoporteClinica,
   infoPublicaClinica,
+  FaltaCodigo,
   ingresarClinica,
   recuperarClaveClinica,
   tomarMotivoSalida,
@@ -109,6 +110,9 @@ function Ingresar({ slug }: { slug: string }) {
   const [email, setEmail] = useState("");
   const [clave, setClave] = useState("");
   const [verClave, setVerClave] = useState(false);
+  // Verificación en dos pasos: después de la clave, el código de la app
+  const [pideCodigo, setPideCodigo] = useState(false);
+  const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   // Si la sesión se cerró por entrar desde otro dispositivo (límite del plan), se explica acá
@@ -120,10 +124,19 @@ function Ingresar({ slug }: { slug: string }) {
     if (!email.trim() || !clave) return setError("Escribí tu correo y tu contraseña.");
     setError(null);
     setCargando(true);
+    if (pideCodigo && !codigo.trim()) {
+      setCargando(false);
+      return setError("Escribí el código de 6 números de tu app.");
+    }
     try {
-      const s = await ingresarClinica(slug, email.trim(), clave);
+      const s = await ingresarClinica(slug, email.trim(), clave, pideCodigo ? codigo.trim() : undefined);
       if (s.aviso) toast.info(s.aviso, { duration: 10000 });
     } catch (err) {
+      if (err instanceof FaltaCodigo) {
+        setPideCodigo(true);
+        setCargando(false);
+        return;
+      }
       setError(err instanceof Error ? err.message : "No se pudo ingresar.");
       setCargando(false);
     }
@@ -196,6 +209,50 @@ function Ingresar({ slug }: { slug: string }) {
         <Button type="submit" className="ce-boton h-12 w-full rounded-full text-base" disabled={cargando}>
           {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Enviar enlace
+        </Button>
+      </form>
+    );
+  }
+
+  if (pideCodigo) {
+    return (
+      <form className="space-y-5" onSubmit={ingresar} noValidate>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setCodigo("");
+            setPideCodigo(false);
+          }}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Volver
+        </button>
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <ShieldCheck className="h-6 w-6" />
+        </span>
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">Verificación en dos pasos</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Abrí tu app de códigos (Google Authenticator, Microsoft Authenticator…) y escribí los 6 números de Cloud Esther.
+          </p>
+        </div>
+        <Input
+          id="codigo"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          placeholder="123456"
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value.replace(/[^0-9A-Za-z-]/g, "").slice(0, 9))}
+          className="h-14 rounded-2xl text-center font-mono text-2xl tracking-[0.4em]"
+          aria-label="Código de verificación"
+        />
+        <p className="text-xs text-muted-foreground">¿Perdiste el celular? Escribí uno de tus códigos de recuperación (ej. ABCD-1234) o pedile al Administrador que te la quite.</p>
+        {error && <MensajeError>{error}</MensajeError>}
+        <Button type="submit" className="ce-boton h-12 w-full rounded-full text-base" disabled={cargando}>
+          {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Ingresar
         </Button>
       </form>
     );

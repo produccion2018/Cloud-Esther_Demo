@@ -260,16 +260,22 @@ export function tomarMotivoSalida(slug: string): string | null {
   }
 }
 
+/** Con la verificación en dos pasos activa, el primer intento (sin código) devuelve esto. */
+export class FaltaCodigo extends Error {}
+
 export async function ingresarClinica(
   slug: string,
   email: string,
   claveIngreso: string,
+  codigo?: string,
 ): Promise<SesionClinica & { aviso?: string }> {
-  const r = await http<SesionClinica & { aviso?: string }>(slug, "POST", "/ingresar", {
+  const r = await http<(SesionClinica & { aviso?: string }) | { necesitaCodigo: true }>(slug, "POST", "/ingresar", {
     email,
     clave: claveIngreso,
     dispositivo: tipoDispositivo(),
+    ...(codigo ? { codigo } : {}),
   });
+  if ("necesitaCodigo" in r) throw new FaltaCodigo("Falta el código");
   const { aviso, ...sinAviso } = r;
   const s = sesionProlija(sinAviso);
   guardarSesionClinica(s);
@@ -636,3 +642,44 @@ export const enviarWhatsappBusiness = (slug: string, d: { telefono: string; text
   http<{ ok: true }>(slug, "POST", "/whatsapp/enviar", d);
 export const preguntarIAServidor = (slug: string, d: { pregunta: string; contexto: string }) =>
   http<{ texto: string | null; motivo: "sin-llave" | "limite" | "error" | null }>(slug, "POST", "/ia/preguntar", d);
+
+
+/* ───────────── SEGURIDAD: dos pasos, sesiones y accesos ───────────── */
+export type EstadoDosPasos = { activa: boolean; desde: string | null; codigosRestantes: number };
+export const verDosPasos = (slug: string) => http<EstadoDosPasos>(slug, "GET", "/dos-pasos");
+export const iniciarDosPasos = (slug: string) => http<{ secreto: string; uri: string }>(slug, "POST", "/dos-pasos/iniciar", {});
+export const confirmarDosPasos = (slug: string, codigo: string) =>
+  http<{ activa: true; codigosRecuperacion: string[] }>(slug, "POST", "/dos-pasos/confirmar", { codigo });
+export const quitarDosPasos = (slug: string, clave: string) => http<{ activa: false }>(slug, "POST", "/dos-pasos/quitar", { clave });
+export const cerrarOtrasSesiones = (slug: string) => http<{ cerradas: number }>(slug, "POST", "/sesion/cerrar-otras", {});
+
+export type SesionServidor = {
+  id: string;
+  personaId: string;
+  usuario: string;
+  email: string;
+  rol: string;
+  inicio: string;
+  ultimaActividad: string;
+  fin: string | null;
+  motivo: string | null;
+  abierta: boolean;
+  esta: boolean;
+  dispositivo: string;
+  sistema: string;
+  navegador: string;
+  ip: string | null;
+};
+export type SeguridadServidor = {
+  dias: number;
+  politica: { intentosAntesDeBloquear: number; minutosDeBloqueo: number; horasSinUsoParaCerrar: number; horasMaximasDeSesion: number };
+  personas: { id: string; nombre: string; email: string; rol: string; estado: string; dosPasos: boolean }[];
+  sesiones: SesionServidor[];
+  fallidos: { email: string; ip: string | null; motivo: string; fecha: string }[];
+};
+export const verSeguridad = (slug: string, dias = 30) => http<SeguridadServidor>(slug, "GET", `/seguridad?dias=${dias}`);
+export const cerrarSesionRemota = (slug: string, id: string) => http<{ ok: true }>(slug, "POST", `/seguridad/sesiones/${id}/cerrar`, {});
+export const cerrarSesionesDePersona = (slug: string, id: string) =>
+  http<{ cerradas: number }>(slug, "POST", `/seguridad/personas/${id}/cerrar-sesiones`, {});
+export const quitarDosPasosDePersona = (slug: string, id: string) =>
+  http<{ ok: true }>(slug, "POST", `/seguridad/personas/${id}/quitar-dos-pasos`, {});

@@ -170,7 +170,7 @@ export function Automatizaciones() {
         .then((l) => vivo && setEjecServ(l as Ejecucion[]))
         .catch(() => undefined);
     void traer();
-    const t = window.setInterval(() => void traer(), 30_000);
+    const t = window.setInterval(() => document.visibilityState === "visible" && void traer(), 30_000);
     return () => {
       vivo = false;
       window.clearInterval(t);

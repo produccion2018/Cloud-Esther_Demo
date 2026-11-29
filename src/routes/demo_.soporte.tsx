@@ -86,7 +86,7 @@ function Soporte() {
     void cargar();
     if (!real) return;
     // Mira cada minuto si el equipo respondió
-    const t = window.setInterval(() => void cargar(), 60_000);
+    const t = window.setInterval(() => document.visibilityState === "visible" && void cargar(), 60_000);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [real?.slug]);

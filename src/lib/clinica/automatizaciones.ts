@@ -191,7 +191,9 @@ export function useBandejaAutomatizaciones() {
       }
     };
     void tomar();
-    const t = window.setInterval(() => void tomar(), 60_000);
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") void tomar();
+    }, 60_000);
     return () => {
       vivo = false;
       window.clearInterval(t);

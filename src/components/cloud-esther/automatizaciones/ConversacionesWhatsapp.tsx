@@ -25,7 +25,7 @@ export function ConversacionesWhatsapp({ onToast }: { onToast: (m: string) => vo
         .then((l) => vivo && setMensajes(l))
         .catch(() => vivo && setMensajes((m) => m ?? []));
     void traer();
-    const t = window.setInterval(() => void traer(), 20_000);
+    const t = window.setInterval(() => document.visibilityState === "visible" && void traer(), 20_000);
     return () => {
       vivo = false;
       window.clearInterval(t);

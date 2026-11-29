@@ -328,7 +328,10 @@ function iniciarRevision() {
       /* sin conexión: se vuelve a probar en 20 segundos */
     }
   };
-  revisando = setInterval(() => void revisar(), 20_000);
+  // Solo con la pestaña a la vista: una pestaña olvidada no mantiene despiertos el servidor ni la base
+  revisando = setInterval(() => {
+    if (document.visibilityState === "visible") void revisar();
+  }, 20_000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void revisar();
   });

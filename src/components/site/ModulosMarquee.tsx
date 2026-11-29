@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  CalendarCheck2,
   Boxes,
   FlaskConical,
   Layers3,
@@ -32,6 +33,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "estudios-diagnostico": ScanLine,
   integraciones: Plug,
   "automatizaciones-n8n": Workflow,
+  "turnos-online": CalendarCheck2,
 };
 
 function Icono({ id }: { id: string }) {

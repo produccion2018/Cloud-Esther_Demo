@@ -22,6 +22,8 @@ import {
   Plus,
   Search,
   ChevronRight,
+  Copy,
+  Globe,
   CalendarX,
   Download,
   ExternalLink,
@@ -294,6 +296,7 @@ export function ConfiguracionModule({ onToast }: Props) {
               nombreSesion={sesion?.clinica.nombre ?? ""}
             />
           )}
+          {tab === "general" && <TusPaginas onToast={onToast} />}
           {tab === "general" && <FeriadosConfig pais={settings.datosClinica.pais} onToast={onToast} />}
           {tab === "general" && <TusDatos settings={settings} actualizar={actualizar} onToast={onToast} />}
 
@@ -1155,6 +1158,58 @@ function IntegracionesTab({ irAMiPlan }: { irAMiPlan: () => void }) {
           </button>
         </p>
       )}
+    </div>
+  );
+}
+
+function TusPaginas({ onToast }: { onToast: (msg: string) => void }) {
+  const real = useClinicaReal();
+  const { plan } = useCloudEsther();
+  const [origen, setOrigen] = useState("");
+  useEffect(() => setOrigen(window.location.origin), []);
+  const slug = real?.slug ?? "demo";
+  const paginas = [
+    { t: "Página de turnos", d: "Tus pacientes sacan turno solos, las 24 horas.", url: `${origen}/turnos/${slug}`, ok: true },
+    {
+      t: "Portal del paciente",
+      d: plan === "grupo" ? "Cada paciente ve sus turnos, papeles y pagos desde el celular." : "Incluido en Enterprise.",
+      url: `${origen}/mi-portal/${slug}`,
+      ok: plan === "grupo" && !!real,
+    },
+  ];
+  return (
+    <div className={`${CARD} mt-4 p-5`}>
+      <SectionHeader icon={Globe} title="Tus páginas para pacientes" description="Las direcciones públicas de tu clínica: compartilas en Instagram, Google o WhatsApp." />
+      <div data-movil="1col" className="mt-4 grid gap-3 md:grid-cols-2">
+        {paginas.map((p) => (
+          <div key={p.t} className="rounded-2xl border border-primary/12 bg-primary/[0.03] p-4">
+            <p className="text-sm font-semibold">{p.t}</p>
+            <p className="text-xs text-muted-foreground">{p.d}</p>
+            <p className="mt-2 truncate rounded-xl bg-white px-3 py-2 font-mono text-[11px] ring-1 ring-primary/10 dark:bg-card">{p.url}</p>
+            {p.ok ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href={p.url} target="_blank" rel="noreferrer" className="btn-ce !min-h-9 !px-3 !text-xs">
+                  <ExternalLink className="size-3.5" /> Ver página
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(p.url).catch(() => {});
+                    onToast("Link copiado");
+                  }}
+                  className="btn-ce-outline !min-h-9 !px-3 !text-xs"
+                >
+                  <Copy className="size-3.5" /> Copiar link
+                </button>
+              </div>
+            ) : (
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {plan === "grupo" ? "Se usa con una clínica real (el paciente entra con su código)." : "Disponible en el plan Enterprise."}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

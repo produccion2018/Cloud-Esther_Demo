@@ -89,17 +89,17 @@ const categories = [
       {
         icon: Clock,
         name: "Turnos",
-        desc: "Reservas, reprogramaciones y cancelaciones sin superposiciones.",
+        desc: "Tu página de turnos online: el paciente reserva solo, las 24 h, sin superposiciones.",
       },
       {
         icon: Bell,
         name: "Recordatorios",
-        desc: "Avisos automáticos por WhatsApp, SMS o correo antes de cada turno.",
+        desc: "Avisos automáticos por WhatsApp antes de cada turno, desde el número de tu clínica.",
       },
       {
         icon: UserCheck,
         name: "Disponibilidad profesional",
-        desc: "Cada profesional define sus días, horarios y bloqueos.",
+        desc: "Horarios de cada profesional, ausencias, feriados del país y días que cerrás, respetados solos.",
       },
     ],
   },
@@ -186,22 +186,22 @@ const categories = [
       {
         icon: ReceiptText,
         name: "Facturación",
-        desc: "Comprobantes e ingresos de la clínica en un solo lugar.",
+        desc: "Recibos con el logo de tu clínica, numerados y listos para mandar por WhatsApp.",
       },
       {
         icon: CreditCard,
         name: "Pagos",
-        desc: "Cobros, cuenta corriente y saldos por paciente.",
+        desc: "Cobrar hoy, cuenta corriente y link de pago con Mercado Pago o la billetera de tu país.",
       },
       {
         icon: Calculator,
         name: "Presupuestos",
-        desc: "Presupuestos claros que tu paciente puede revisar y aprobar.",
+        desc: "Tu paciente lo revisa, elige la opción y lo aprueba con su firma desde el celular.",
       },
       {
         icon: Landmark,
         name: "Caja / Finanzas",
-        desc: "Ingresos, egresos y cierre de caja diario.",
+        desc: "Cierre de caja simple y el mes en una pantalla: entró, salió y te quedó.",
       },
     ],
   },
@@ -235,12 +235,12 @@ const categories = [
       {
         icon: UserCog,
         name: "Recursos Humanos",
-        desc: "Equipo, asistencia, vacaciones y nómina.",
+        desc: "Fichaje desde el celular, vacaciones, licencias, comisiones y nómina.",
       },
       {
         icon: Network,
         name: "Administración multiempresa",
-        desc: "Varias sucursales o empresas gestionadas desde un solo lugar.",
+        desc: "Tablero del grupo con cada sede, sus cajas y turnos, desde un solo lugar.",
       },
     ],
   },

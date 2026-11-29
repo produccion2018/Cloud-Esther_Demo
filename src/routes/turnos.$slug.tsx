@@ -9,6 +9,7 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Mail,
   ShieldCheck,
   Stethoscope,
   UserRound,
@@ -233,35 +234,64 @@ function PaginaTurnos() {
 
   const estilo = { "--marca": info?.color ?? "#7c3aed" } as CSSProperties;
 
-  return (
-    <div style={estilo} className={`relative overflow-hidden text-[#1c1530] ${enWeb ? "bg-transparent" : "min-h-screen bg-[#f7f5ff]"}`}>
-      <div className={`pointer-events-none absolute inset-0 ${enWeb ? "hidden" : ""}`}>
-        <div className="absolute -left-32 -top-40 size-[520px] rounded-full bg-[var(--marca)] opacity-[0.16] blur-3xl" />
-        <div className="absolute -right-40 top-40 size-[460px] rounded-full bg-fuchsia-400 opacity-[0.14] blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 size-[380px] rounded-full bg-sky-300 opacity-[0.12] blur-3xl" />
-      </div>
-      <main className={`relative mx-auto w-full max-w-3xl ${enWeb ? "px-1 pb-4 pt-1" : "px-4 pb-16 pt-6 sm:pt-10"}`}>
-        {!montado || f.cargando ? (
-          <div className="space-y-4">
-            <div className="h-40 animate-pulse rounded-[28px] bg-white/70" />
+  // Dentro de otra web: solo la reserva, sin fondo ni portada
+  if (enWeb)
+    return (
+      <div style={estilo} className="relative bg-transparent text-[#1c1530]">
+        <main className="relative mx-auto w-full max-w-3xl px-1 pb-4 pt-1">
+          {!montado || f.cargando ? (
             <div className="h-80 animate-pulse rounded-[28px] bg-white/70" />
+          ) : !info ? (
+            <Tarjeta className="text-center">
+              <p className="text-lg font-bold">Página no disponible</p>
+              <p className="mt-2 text-sm text-[#6b6385]">{f.error || "Escribile directamente a la clínica."}</p>
+            </Tarjeta>
+          ) : info.reservaOnline ? (
+            <Reserva info={info} fuente={f} />
+          ) : (
+            <SinReserva info={info} />
+          )}
+        </main>
+      </div>
+    );
+
+  return (
+    <div style={estilo} className="relative min-h-screen overflow-hidden bg-[#f7f5ff] text-[#1c1530]">
+      {!montado || f.cargando ? (
+        <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6">
+          <div className="h-72 animate-pulse rounded-[32px] bg-white/70" />
+          <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+            <div className="h-96 animate-pulse rounded-[28px] bg-white/70" />
+            <div className="h-64 animate-pulse rounded-[28px] bg-white/70" />
           </div>
-        ) : !info ? (
-          <Tarjeta className="mt-10 text-center">
+        </div>
+      ) : !info ? (
+        <main className="mx-auto max-w-xl px-4 pt-16">
+          <Tarjeta className="text-center">
             <p className="text-lg font-bold">Página no disponible</p>
             <p className="mt-2 text-sm text-[#6b6385]">{f.error || "Esta página de turnos no está disponible. Escribile directamente a la clínica."}</p>
           </Tarjeta>
-        ) : (
-          <>
-            {!enWeb && <Encabezado info={info} />}
-            {info.reservaOnline ? <Reserva info={info} fuente={f} /> : <SinReserva info={info} />}
-            {!enWeb && info.profesionales.length > 0 && info.profesionales.some((p) => p.bio || p.foto) && <Equipo info={info} />}
-            <p className="mt-8 flex items-center justify-center gap-1.5 text-[11px] text-[#8a83a3]">
-              <ShieldCheck className="size-3.5" /> Tus datos solo los ve la clínica · Turnos con Cloud Esther
-            </p>
-          </>
-        )}
-      </main>
+        </main>
+      ) : (
+        <>
+          <Portada info={info} fuente={f} />
+          <main className="relative mx-auto mt-5 w-full max-w-6xl px-4 pb-16">
+            <div className="pointer-events-none absolute inset-0 -z-0">
+              <div className="absolute -left-40 top-20 size-[460px] rounded-full bg-[var(--marca)] opacity-[0.10] blur-3xl" />
+              <div className="absolute -right-40 top-[40%] size-[420px] rounded-full bg-fuchsia-400 opacity-[0.10] blur-3xl" />
+            </div>
+            <div className="relative grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div id="reservar" className="min-w-0 scroll-mt-6">
+                {info.reservaOnline ? <Reserva info={info} fuente={f} /> : <SinReserva info={info} />}
+              </div>
+              <InfoLateral info={info} />
+            </div>
+            {info.sedes.length > 1 && <Sedes info={info} />}
+            {info.profesionales.length > 0 && <Equipo info={info} />}
+            <PieClinica info={info} />
+          </main>
+        </>
+      )}
     </div>
   );
 }
@@ -271,41 +301,191 @@ function botonWhatsApp(info: InfoReserva, texto: string) {
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : "";
 }
 
-function Encabezado({ info }: { info: InfoReserva }) {
+/* ── Portada: la identidad de la clínica, con el próximo turno libre ── */
+function Portada({ info, fuente }: { info: InfoReserva; fuente: Fuente }) {
+  const t = tx(info.pais);
+  const [proximo, setProximo] = useState<Libre | null | undefined>(undefined);
+  useEffect(() => {
+    if (!info.reservaOnline) return setProximo(null);
+    let vivo = true;
+    fuente
+      .libres()
+      .then((l) => vivo && setProximo(l[0] ?? null))
+      .catch(() => vivo && setProximo(null));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info.reservaOnline]);
+  const wa = botonWhatsApp(info, `Hola ${info.clinica}, quisiera pedir un turno.`);
+  const profProximo = proximo ? info.profesionales.find((p) => p.id === proximo.profesionalId) : undefined;
+  const ir = () => document.getElementById("reservar")?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <Tarjeta className="relative overflow-hidden">
-      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[var(--marca)] via-fuchsia-500 to-amber-300" />
-      <div className="flex items-center gap-4">
-        {info.logo ? (
-          <img src={info.logo} alt="" className="size-16 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow ring-1 ring-black/5" />
-        ) : (
-          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--marca)] to-fuchsia-500 text-xl font-bold text-white shadow-lg">
-            {iniciales(info.clinica)}
-          </span>
-        )}
-        <div className="min-w-0">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--marca)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--marca)]">
-            <CalendarCheck2 className="size-3" /> Turnos online
-          </span>
-          <h1 className="mt-1.5 text-2xl font-bold leading-tight tracking-[-0.02em] sm:text-3xl">{info.clinica}</h1>
+    <header className="relative px-3 pt-3 sm:px-4 sm:pt-4">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-[#1b1033] text-white shadow-[0_40px_90px_-40px_rgba(30,16,70,0.9)]">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-24 -top-32 size-[480px] rounded-full bg-[var(--marca)] opacity-70 blur-3xl" />
+          <div className="absolute -right-24 top-10 size-[380px] rounded-full bg-fuchsia-500 opacity-40 blur-3xl" />
+          <div className="absolute bottom-[-160px] left-1/3 size-[360px] rounded-full bg-sky-400 opacity-20 blur-3xl" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.10)_1px,transparent_0)] [background-size:22px_22px] opacity-40" />
+        </div>
+        <div className="relative grid gap-8 px-6 py-8 sm:px-10 sm:py-12 lg:grid-cols-[1fr_360px] lg:items-center">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              {info.logo ? (
+                <img src={info.logo} alt="" className="size-14 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow-lg sm:size-16" />
+              ) : (
+                <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/25 bg-white/15 text-lg font-bold backdrop-blur sm:size-16 sm:text-xl">
+                  {iniciales(info.clinica)}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] backdrop-blur">
+                <CalendarCheck2 className="size-3.5" /> Turnos online
+              </span>
+            </div>
+            <h1 className="mt-5 text-[34px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-5xl">{info.clinica}</h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/80 sm:text-base">
+              {info.bienvenida ||
+                t(
+                  "Sacá tu turno en un minuto, sin llamar. Elegís el motivo, el profesional y el horario que te queda cómodo.",
+                  "Reserva tu turno en un minuto, sin llamar. Eliges el motivo, el profesional y el horario que te queda cómodo.",
+                )}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-[12px]">
+              {[
+                info.reservaOnline ? t("Reservás las 24 h", "Reserva las 24 h") : null,
+                "Confirmación por WhatsApp",
+                info.sedes.length > 1 ? `${info.sedes.length} sedes` : null,
+                info.profesionales.length ? `${info.profesionales.length} profesional${info.profesionales.length === 1 ? "" : "es"}` : null,
+              ]
+                .filter(Boolean)
+                .map((x) => (
+                  <span key={x} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-medium ring-1 ring-white/15">
+                    <Check className="size-3.5 text-emerald-300" /> {x}
+                  </span>
+                ))}
+            </div>
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={ir} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#1b1033] shadow-lg transition hover:-translate-y-0.5">
+                <CalendarPlus className="size-4" /> {info.reservaOnline ? t("Sacar turno", "Reservar turno") : t("Pedir turno", "Pedir turno")}
+              </button>
+              {wa && (
+                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-[15px] font-semibold backdrop-blur transition hover:bg-white/20">
+                  <IconoWhatsApp /> WhatsApp
+                </a>
+              )}
+            </div>
+          </div>
+          {info.reservaOnline && (
+            <div className="rounded-[26px] border border-white/20 bg-white/10 p-5 backdrop-blur-xl">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/70">Próximo turno libre</p>
+              {proximo === undefined ? (
+                <div className="mt-3 space-y-2">
+                  <div className="h-6 w-2/3 animate-pulse rounded-lg bg-white/15" />
+                  <div className="h-4 w-1/2 animate-pulse rounded-lg bg-white/10" />
+                </div>
+              ) : proximo ? (
+                <>
+                  <p className="mt-2 text-2xl font-bold leading-tight tracking-tight">{fechaLarga(proximo.fecha)}</p>
+                  <p className="text-lg font-semibold text-white/90">{proximo.hora} h</p>
+                  {profProximo && (
+                    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/10 p-2.5">
+                      <Avatar nombre={profProximo.nombre} foto={profProximo.foto} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{profProximo.nombre}</p>
+                        {profProximo.especialidades.length > 0 && <p className="truncate text-xs text-white/70">{profProximo.especialidades.join(" · ")}</p>}
+                      </div>
+                    </div>
+                  )}
+                  <button type="button" onClick={ir} className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--marca)] to-fuchsia-500 text-sm font-semibold shadow-lg">
+                    {t("Lo quiero", "Lo quiero")} <ArrowRight className="size-4" />
+                  </button>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-white/80">{t("Elegí el día que te quede mejor abajo.", "Elige el día que te quede mejor abajo.")}</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      {(info.direccion || info.telefono) && (
-        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[#6b6385]">
-          {info.direccion && (
-            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.direccion)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-[var(--marca)]">
-              <MapPin className="size-4 text-[var(--marca)]" /> {info.direccion}
+    </header>
+  );
+}
+
+/* ── Columna de información: cómo llegar, contacto y cómo funciona ── */
+function InfoLateral({ info }: { info: InfoReserva }) {
+  const t = tx(info.pais);
+  const wa = botonWhatsApp(info, `Hola ${info.clinica}, tengo una consulta.`);
+  const pasos = info.reservaOnline
+    ? [t("Elegís el motivo", "Eliges el motivo"), t("Elegís profesional, día y hora", "Eliges profesional, día y hora"), info.confirmaSolo ? "Queda confirmado al instante" : "La clínica te confirma por WhatsApp"]
+    : [t("Nos escribís por WhatsApp", "Nos escribes por WhatsApp"), "Te ofrecemos horarios", "Te confirmamos el turno"];
+  return (
+    <aside className="space-y-4 lg:sticky lg:top-4">
+      {(info.direccion || info.telefono || info.email || wa) && (
+        <Tarjeta className="!p-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a83a3]">Contacto</p>
+          <div className="mt-3 space-y-2">
+            {info.direccion && (
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.direccion)}`} target="_blank" rel="noreferrer" className="flex items-start gap-3 rounded-2xl p-2 transition hover:bg-[var(--marca)]/[0.05]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--marca)]/10 text-[var(--marca)]"><MapPin className="size-4" /></span>
+                <span className="min-w-0 text-sm"><span className="block font-semibold">{info.direccion}</span><span className="text-xs text-[var(--marca)]">Cómo llegar</span></span>
+              </a>
+            )}
+            {info.telefono && (
+              <a href={`tel:${info.telefono.replace(/[^\d+]/g, "")}`} className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-[var(--marca)]/[0.05]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--marca)]/10 text-[var(--marca)]"><Phone className="size-4" /></span>
+                <span className="text-sm font-semibold">{info.telefono}</span>
+              </a>
+            )}
+            {info.email && (
+              <a href={`mailto:${info.email}`} className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-[var(--marca)]/[0.05]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--marca)]/10 text-[var(--marca)]"><Mail className="size-4" /></span>
+                <span className="min-w-0 truncate text-sm font-semibold">{info.email}</span>
+              </a>
+            )}
+          </div>
+          {wa && (
+            <a href={wa} target="_blank" rel="noreferrer" className="btn-wa mt-3 w-full justify-center">
+              <IconoWhatsApp /> {t("Escribinos", "Escríbenos")}
             </a>
           )}
-          {info.telefono && (
-            <a href={`tel:${info.telefono.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-[var(--marca)]">
-              <Phone className="size-4 text-[var(--marca)]" /> {info.telefono}
-            </a>
-          )}
-        </div>
+        </Tarjeta>
       )}
-      {info.bienvenida && <p className="mt-4 rounded-2xl bg-[var(--marca)]/[0.06] px-4 py-3 text-sm leading-relaxed">{info.bienvenida}</p>}
-    </Tarjeta>
+      <Tarjeta className="!p-5">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a83a3]">Cómo funciona</p>
+        <ol className="mt-3 space-y-3">
+          {pasos.map((x, i) => (
+            <li key={x} className="flex items-center gap-3 text-sm">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--marca)] to-fuchsia-500 text-xs font-bold text-white shadow">{i + 1}</span>
+              <span className="font-medium">{x}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-[var(--marca)]/[0.05] px-3 py-2.5 text-[11.5px] leading-relaxed text-[#6b6385]">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--marca)]" /> Tus datos solo los ve la clínica y se usan para tu turno.
+        </p>
+      </Tarjeta>
+    </aside>
+  );
+}
+
+function Sedes({ info }: { info: InfoReserva }) {
+  return (
+    <section className="relative mt-10">
+      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--marca)]">Dónde atendemos</p>
+      <h2 className="mt-1 text-2xl font-bold tracking-tight">Nuestras sedes</h2>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {info.sedes.map((s) => (
+          <div key={s} className="flex items-center gap-3 rounded-3xl border border-white/70 bg-white/85 p-4 shadow-[0_20px_45px_-38px_rgba(30,16,70,0.6)] backdrop-blur">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--marca)] to-fuchsia-500 text-white shadow"><MapPin className="size-5" /></span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{s}</p>
+              <p className="text-xs text-[#6b6385]">{info.profesionales.filter((p) => !p.sedes?.length || p.sedes.includes(s)).length} profesionales</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -315,7 +495,7 @@ function SinReserva({ info }: { info: InfoReserva }) {
   // Sin teléfono ni reservas: nunca un "no cargó su teléfono"; algo lindo y que invite a volver
   if (!wa && !info.telefono) {
     return (
-      <Tarjeta className="mt-4 overflow-hidden text-center">
+      <Tarjeta className="overflow-hidden text-center">
         <span className="mx-auto grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-[var(--marca)] to-fuchsia-500 text-white shadow-lg">
           <CalendarCheck2 className="size-8" />
         </span>
@@ -338,7 +518,7 @@ function SinReserva({ info }: { info: InfoReserva }) {
     );
   }
   return (
-    <Tarjeta className="mt-4 text-center">
+    <Tarjeta className="text-center">
       <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
         <IconoWhatsApp className="size-7" />
       </span>
@@ -362,21 +542,37 @@ function SinReserva({ info }: { info: InfoReserva }) {
 
 function Equipo({ info }: { info: InfoReserva }) {
   return (
-    <section className="mt-6">
-      <h2 className="px-1 text-sm font-bold uppercase tracking-[0.14em] text-[#8a83a3]">Nuestro equipo</h2>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <section className="relative mt-10">
+      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--marca)]">Quiénes te atienden</p>
+      <h2 className="mt-1 text-2xl font-bold tracking-tight">Nuestro equipo</h2>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {info.profesionales.map((p) => (
-          <div key={p.id} className="flex gap-3 rounded-3xl border border-white/70 bg-white/80 p-4 shadow-[0_20px_45px_-38px_rgba(30,16,70,0.6)] backdrop-blur">
-            <Avatar nombre={p.nombre} foto={p.foto} grande />
-            <div className="min-w-0">
-              <p className="font-semibold">{p.nombre}</p>
-              {p.especialidades.length > 0 && <p className="text-xs text-[var(--marca)]">{p.especialidades.join(" · ")}</p>}
-              {p.bio && <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#6b6385]">{p.bio}</p>}
+          <div key={p.id} className="group relative overflow-hidden rounded-3xl border border-white/70 bg-white/85 p-5 shadow-[0_24px_50px_-40px_rgba(30,16,70,0.7)] backdrop-blur transition hover:-translate-y-0.5">
+            <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-r from-[var(--marca)]/15 via-fuchsia-400/10 to-transparent" />
+            <div className="relative flex items-center gap-3">
+              <Avatar nombre={p.nombre} foto={p.foto} grande />
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{p.nombre}</p>
+                {p.especialidades.length > 0 && <p className="truncate text-xs font-medium text-[var(--marca)]">{p.especialidades.join(" · ")}</p>}
+              </div>
             </div>
+            {p.bio && <p className="relative mt-3 line-clamp-4 text-[13px] leading-relaxed text-[#6b6385]">{p.bio}</p>}
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function PieClinica({ info }: { info: InfoReserva }) {
+  return (
+    <footer className="relative mt-12 flex flex-col items-center gap-2 border-t border-[#e6e1f5] pt-6 text-center">
+      <p className="font-semibold">{info.clinica}</p>
+      {info.direccion && <p className="text-xs text-[#6b6385]">{info.direccion}</p>}
+      <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#8a83a3]">
+        <ShieldCheck className="size-3.5" /> Tus datos solo los ve la clínica · Turnos con Cloud Esther
+      </p>
+    </footer>
   );
 }
 
@@ -513,7 +709,7 @@ function Reserva({ info, fuente }: { info: InfoReserva; fuente: Fuente }) {
     const confirmado = hecho.estado === "Confirmada";
     const wa = botonWhatsApp(info, `Hola, soy ${nombre.trim()}. Reservé un turno online para el ${fechaLarga(hecho.fecha)} a las ${hecho.hora} (${tratamiento}).`);
     return (
-      <Tarjeta className="mt-4 text-center">
+      <Tarjeta className="text-center">
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/30">
           <Check className="size-8" strokeWidth={3} />
         </span>
@@ -550,7 +746,7 @@ function Reserva({ info, fuente }: { info: InfoReserva; fuente: Fuente }) {
   }
 
   return (
-    <Tarjeta className="mt-4">
+    <Tarjeta>
       {/* Progreso */}
       <div className="flex items-center gap-1.5" aria-label={`Paso ${paso + 1} de ${PASOS.length}`}>
         {PASOS.map((p, i) => (

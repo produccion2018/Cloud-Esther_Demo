@@ -189,7 +189,7 @@ const faqs = [
   },
   {
     q: "¿Existe un período de prueba?",
-    a: "Podés explorar una demo completa de la plataforma con datos de ejemplo antes de contratar.",
+    a: "Sí. Podés probar el demo completo: arranca en blanco, igual que tu clínica real, para que cargues tus propios datos y veas cómo funciona.",
   },
   {
     q: "¿Necesito instalar algún programa?",
@@ -201,7 +201,7 @@ const faqs = [
   },
   {
     q: "¿Cloud Esther tiene inteligencia artificial?",
-    a: "Esther Infinity te ayuda con resúmenes clínicos, sugerencias de agenda y análisis del rendimiento de la clínica.",
+    a: "Sí. Esther Infinity (Plus y Enterprise) responde con los datos reales de tu clínica y puede agendar turnos o mandar recordatorios con tu confirmación.",
   },
 ];
 

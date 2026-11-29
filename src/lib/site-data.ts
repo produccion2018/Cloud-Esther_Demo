@@ -51,7 +51,7 @@ export const plans: Plan[] = [
   {
     id: "esencial",
     name: "Start",
-    tagline: "Para clínicas que están comenzando.",
+    tagline: "Para el odontólogo independiente o la clínica que empieza.",
     branches: "1 sucursal",
     users: "Hasta 5 usuarios internos",
     externalUsers: "Hasta 500 pacientes activos",
@@ -60,27 +60,26 @@ export const plans: Plan[] = [
     modules: "Módulos esenciales",
     features: [
       "Cada usuario en 2 dispositivos a la vez (ej. celular y computadora)",
-      "Dashboard",
-      "Agenda y turnos",
-      "Recordatorios de turnos por WhatsApp",
-      "Gestión de pacientes",
-      "Historia clínica",
-      "Odontograma 2D",
-      "Recetas",
-      "Tratamientos",
-      "Equipo: integrantes, especialidades y horarios",
-      "Estudios clínicos",
-      "Laboratorio básico",
-      "Comunicación básica",
-      "Configuración con modo oscuro",
-      "Notificaciones",
+      "Agenda y turnos por día y semana, con sala de espera",
+      "Recordatorios de turnos por WhatsApp desde el número de tu clínica",
+      "Feriados del país cargados solos y días que cerrás",
+      "Pacientes, historia clínica con plantillas y odontograma 2D",
+      "Recetas e indicaciones en PDF con tu logo",
+      "Tratamientos y estudios clínicos (imágenes desde el celular)",
+      "Laboratorio: trabajos, estados y fechas de entrega",
+      "Equipo: integrantes, especialidades, horarios y sedes",
+      "Comunicación con pacientes y chat interno del equipo",
+      "Notificaciones, tareas y «Tu día» cada mañana",
+      "Avisos al celular aunque la app esté cerrada",
+      "Descargá todos tus datos en Excel cuando quieras",
+      "Turnos online como módulo adicional",
     ],
   },
 
   {
     id: "profesional",
     name: "Pro",
-    tagline: "Para clínicas en crecimiento.",
+    tagline: "Para clínicas en crecimiento que quieren ordenar la plata.",
     branches: "Hasta 3 sucursales",
     users: "Hasta 15 usuarios internos",
     externalUsers: "Hasta 2.000 pacientes activos",
@@ -90,17 +89,17 @@ export const plans: Plan[] = [
     features: [
       "Cada usuario en 2 computadoras, 2 celulares y 1 tablet a la vez",
       "Todo lo del plan Start",
-      "Odontograma 2D completo: dentición temporal y mixta, historial y exportación",
+      "Página de turnos online: tus pacientes reservan solos las 24 h",
       "Agenda avanzada: vista mensual, bloqueos y lista de espera",
-      "Comunicación con pacientes",
-      "Presupuestos",
-      "Pagos y facturación avanzada",
-      "Estudios y diagnóstico",
-      "Laboratorio avanzado",
-      "Analítica y reportes",
-      "Documentos",
-      "Notificaciones avanzadas",
-      "Integraciones básicas",
+      "Odontograma 2D completo: dentición temporal y mixta, historial y exportación",
+      "Presupuestos que el paciente aprueba con su firma desde el celular",
+      "Opciones A / B y de presupuesto aprobado a turnos en la agenda",
+      "«Cobrar hoy», cuenta corriente y recibos con tu logo",
+      "Link de pago con Mercado Pago o la billetera de tu país",
+      "Cierre de caja simple con resumen por WhatsApp",
+      "Analítica: cómo está tu clínica y qué conviene hacer ahora",
+      "Calendario del celular para cada profesional (Google Calendar / iPhone)",
+      "Estudios y diagnóstico y laboratorio avanzado",
       "Configuración: modo oscuro y color del menú",
     ],
     featured: true,
@@ -109,7 +108,7 @@ export const plans: Plan[] = [
   {
     id: "avanzado",
     name: "Plus",
-    tagline: "Para clínicas con mayor volumen.",
+    tagline: "Para la clínica integral con más volumen.",
     branches: "Hasta 6 sucursales",
     users: "Hasta 40 usuarios internos",
     externalUsers: "Hasta 5.000 pacientes activos",
@@ -119,27 +118,25 @@ export const plans: Plan[] = [
     features: [
       "Cada usuario en 3 computadoras, 3 celulares y 2 tablets a la vez",
       "Todo lo del plan Pro",
+      "Esther Infinity: pregúntale a tu clínica y que haga cosas con tu confirmación",
       "Odontograma 3D con rayos X y simulador de sonrisa",
       "Notas de voz y audio clínico",
-      "Agenda completa con recordatorios automáticos",
-      "Estudios y diagnóstico avanzado",
-      "Comunicación avanzada con pacientes",
-      "Marketing y captación",
-      "Inventario",
-      "Recursos Humanos",
-      "Permisos y accesos",
-      "Esther Infinity",
-      "Analítica avanzada",
-      "Auditoría",
-      "Integraciones avanzadas",
-      "Configuración avanzada",
+      "Finanzas: el mes en una pantalla, gastos con foto y vencimientos",
+      "Cuánto deja cada profesional y cada tratamiento",
+      "Inventario: el kit se descuenta solo y pedidos por WhatsApp",
+      "Marketing: de dónde vienen tus pacientes, referidos y campañas medidas",
+      "RRHH: fichaje desde el celular, vacaciones, licencias, comisiones y nómina",
+      "Recordatorio automático de presupuestos y «Tu día» por WhatsApp",
+      "Permisos por rol y auditoría",
+      "Webhooks para conectar tu propio sistema",
+      "Tu logo y tu color en documentos y páginas",
     ],
   },
 
   {
     id: "enterprise",
     name: "Enterprise",
-    tagline: "Para grupos odontológicos y organizaciones.",
+    tagline: "Para grupos odontológicos y organizaciones con varias sedes.",
     branches: "Hasta 20 sucursales",
     users: "Hasta 150 usuarios internos",
     externalUsers: "Hasta 15.000 pacientes activos",
@@ -149,22 +146,16 @@ export const plans: Plan[] = [
     features: [
       "Cada usuario en 5 computadoras, 5 celulares y 5 tablets a la vez",
       "Todo lo del plan Plus",
-      "Portal del paciente",
+      "Agente 24/7 que atiende tu WhatsApp y da turnos solo",
+      "Las 126 automatizaciones, listas para prender en un toque",
+      "«¿Funciona?»: quién confirmó, aprobó, pagó o volvió después de cada mensaje",
+      "Portal del paciente: turnos, papeles y pagos desde su celular",
       "Portal del profesional",
-      "Hasta 5 empresas por cuenta corporativa",
-      "Administración multiempresa",
-      "Gestión centralizada de sucursales",
-      "Odontograma 3D avanzado",
-      "Comunicación avanzada",
-      "Marketing y captación avanzada",
-      "Recursos Humanos avanzado",
-      "Automatizaciones y workflows inteligentes",
+      "Multiempresa: hasta 5 empresas por cuenta corporativa",
+      "Tablero del grupo con cada sede, sus cajas y sus turnos",
+      "Mover turnos entre sedes con aviso al paciente",
       "Esther Infinity avanzada",
-      "Analítica avanzada",
-      "Auditoría completa",
-      "Integraciones personalizadas",
-      "Documentos avanzados",
-      "Seguridad avanzada",
+      "Seguridad avanzada y auditoría completa",
       "Gerente de cuenta asignado",
     ],
   },
@@ -182,190 +173,54 @@ export const plans: Plan[] = [
  * Los límites pertenecen al tenant/organización correspondiente.
  */
 export const comparison: { feature: string; values: string[] }[] = [
-  {
-    feature: "Sucursales",
-    values: ["1", "Hasta 3", "Hasta 6", "Hasta 20"],
-  },
-
-  {
-    feature: "Usuarios internos",
-    values: ["Hasta 5", "Hasta 15", "Hasta 40", "Hasta 150"],
-  },
-
+  { feature: "Sucursales", values: ["1", "Hasta 3", "Hasta 6", "Hasta 20"] },
+  { feature: "Usuarios internos", values: ["Hasta 5", "Hasta 15", "Hasta 40", "Hasta 150"] },
   {
     feature: "Dispositivos por usuario a la vez",
     values: ["2 en total", "2 computadoras · 2 celulares · 1 tablet", "3 computadoras · 3 celulares · 2 tablets", "5 computadoras · 5 celulares · 5 tablets"],
   },
-
-  {
-    feature: "Pacientes activos",
-    values: ["Hasta 500", "Hasta 2.000", "Hasta 5.000", "Hasta 15.000"],
-  },
-
-  {
-    feature: "Empresas por cuenta",
-    values: ["1", "1", "1", "Hasta 5"],
-  },
-
+  { feature: "Pacientes activos", values: ["Hasta 500", "Hasta 2.000", "Hasta 5.000", "Hasta 15.000"] },
+  { feature: "Empresas por cuenta", values: ["1", "1", "1", "Hasta 5"] },
   { feature: "Dashboard", values: ["✓", "✓", "✓", "✓"] },
-
-  {
-    feature: "Agenda y turnos",
-    values: ["Esencial", "Avanzada", "Completa", "Completa"],
-  },
-
-  {
-    feature: "Recordatorios automáticos de turnos",
-    values: ["—", "—", "✓", "✓"],
-  },
-
+  { feature: "Agenda y turnos", values: ["Esencial", "Avanzada", "Completa", "Completa"] },
+  { feature: "Recordatorios de turnos por WhatsApp", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Feriados del país y días que cerrás", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Página de turnos online", values: ["Adicional", "✓", "✓", "✓"] },
   { feature: "Pacientes", values: ["✓", "✓", "✓", "✓"] },
-
-  { feature: "Tratamientos", values: ["✓", "✓", "✓", "✓"] },
-
-  { feature: "Recetas", values: ["✓", "✓", "✓", "✓"] },
-
-  {
-    feature: "Equipo: integrantes, especialidades y horarios",
-    values: ["✓", "✓", "✓", "✓"],
-  },
-
   { feature: "Historia clínica", values: ["✓", "✓", "✓", "✓"] },
-
   { feature: "Odontograma 2D", values: ["Esencial", "Completo", "—", "—"] },
-
-  { feature: "Odontograma 3D", values: ["—", "—", "✓", "✓"] },
-
-  {
-    feature: "Odontograma 3D avanzado",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Estudios",
-    values: ["Estudios clínicos", "Estudios y diagnóstico", "✓", "✓"],
-  },
-
-  {
-    feature: "Diagnóstico avanzado",
-    values: ["—", "—", "✓", "✓"],
-  },
-
+  { feature: "Odontograma 3D con rayos X y simulador de sonrisa", values: ["—", "—", "✓", "Avanzado"] },
+  { feature: "Recetas e indicaciones en PDF", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Tratamientos", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Estudios", values: ["Estudios clínicos", "Estudios y diagnóstico", "Avanzado", "Avanzado"] },
   { feature: "Laboratorio", values: ["Básico", "Avanzado", "Avanzado", "Avanzado"] },
-
+  { feature: "Equipo: integrantes, especialidades, horarios y sedes", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Comunicación con pacientes", values: ["Básica", "✓", "Avanzada", "Avanzada"] },
+  { feature: "Chat interno del equipo", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Notificaciones, tareas y «Tu día»", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Avisos al celular y por correo (cada persona elige)", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Presupuestos con firma del paciente", values: ["—", "✓", "✓", "✓"] },
+  { feature: "Pagos, caja y cuenta corriente", values: ["—", "✓", "✓", "✓"] },
+  { feature: "Link de pago (Mercado Pago o billeteras del país)", values: ["—", "✓", "✓", "✓"] },
+  { feature: "Analítica y reportes", values: ["—", "✓", "Avanzada", "Avanzada"] },
+  { feature: "Calendario del celular para cada profesional", values: ["—", "✓", "✓", "✓"] },
   { feature: "Finanzas", values: ["—", "—", "✓", "✓"] },
-
-  {
-    feature: "Facturación y pagos",
-    values: ["—", "Avanzada", "Avanzada", "Avanzada"],
-  },
-
-  { feature: "Presupuestos", values: ["—", "✓", "✓", "✓"] },
-
-  {
-    feature: "Analítica",
-    values: ["—", "✓", "Avanzada", "Avanzada"],
-  },
-
-  {
-    feature: "Notificaciones",
-    values: ["Básicas", "Avanzadas", "Avanzadas", "Avanzadas"],
-  },
-
-  {
-    feature: "Comunicación",
-    values: ["Básica", "Con pacientes", "Avanzada", "Avanzada"],
-  },
-
-  {
-    feature: "Marketing y captación",
-    values: ["—", "—", "✓", "Avanzada"],
-  },
-
-  {
-    feature: "Inventario",
-    values: ["—", "—", "✓", "✓"],
-  },
-
-  {
-    feature: "Recursos Humanos",
-    values: ["—", "—", "✓", "Avanzada"],
-  },
-
-  {
-    feature: "Automatizaciones inteligentes",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Esther Infinity",
-    values: ["—", "—", "✓", "Avanzada"],
-  },
-
-  {
-    feature: "Notas de voz y audio clínico",
-    values: ["—", "—", "✓", "✓"],
-  },
-
-  {
-    feature: "Rayos X con IA y simulador de sonrisa",
-    values: ["—", "—", "✓", "✓"],
-  },
-
-  {
-    feature: "Documentos",
-    values: ["—", "✓", "✓", "Avanzados"],
-  },
-
-  {
-    feature: "Permisos y accesos",
-    values: ["—", "—", "✓", "Avanzados"],
-  },
-
-  {
-    feature: "Auditoría",
-    values: ["—", "—", "✓", "Completa"],
-  },
-
-  {
-    feature: "Configuración",
-    values: ["Modo oscuro", "Modo oscuro y menú", "Avanzada", "Avanzada"],
-  },
-
-  {
-    feature: "Integraciones",
-    values: ["—", "Básicas", "Avanzadas", "Personalizadas"],
-  },
-
-  {
-    feature: "Multiempresa",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Gestión centralizada",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Portal del paciente",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Portal del profesional",
-    values: ["—", "—", "—", "✓"],
-  },
-
-  {
-    feature: "Soporte",
-    values: ["Email", "Prioritario", "Atención ampliada", "24/7"],
-  },
-
-  {
-    feature: "Gerente de cuenta",
-    values: ["—", "—", "—", "✓"],
-  },
+  { feature: "Inventario", values: ["—", "—", "✓", "✓"] },
+  { feature: "Marketing y captación", values: ["—", "—", "✓", "Avanzado"] },
+  { feature: "Recursos Humanos (fichaje, licencias, comisiones, nómina)", values: ["—", "—", "✓", "Avanzado"] },
+  { feature: "Esther Infinity (IA)", values: ["—", "—", "✓", "Avanzada"] },
+  { feature: "Notas de voz y audio clínico", values: ["—", "—", "✓", "✓"] },
+  { feature: "Automatizaciones", values: ["Básicas", "Básicas", "Básicas", "Completas (126)"] },
+  { feature: "Agente 24/7 por WhatsApp", values: ["—", "—", "—", "✓"] },
+  { feature: "Permisos por rol y auditoría", values: ["—", "—", "✓", "Completa"] },
+  { feature: "Webhooks para tu sistema", values: ["—", "—", "✓", "✓"] },
+  { feature: "Tu logo y color en documentos y páginas", values: ["—", "—", "✓", "✓"] },
+  { feature: "Portal del paciente", values: ["—", "—", "—", "✓"] },
+  { feature: "Portal del profesional", values: ["—", "—", "—", "✓"] },
+  { feature: "Multiempresa y tablero del grupo", values: ["—", "—", "—", "✓"] },
+  { feature: "Descargar todos tus datos en Excel", values: ["✓", "✓", "✓", "✓"] },
+  { feature: "Soporte", values: ["Email", "Prioritario", "Atención ampliada", "24/7"] },
+  { feature: "Gerente de cuenta", values: ["—", "—", "—", "✓"] },
 ];
 
 /**
@@ -387,64 +242,49 @@ export type AdditionalModule = {
 
 export const additionalModules: AdditionalModule[] = [
   {
-    id: "esther-ia",
-    name: "Esther Infinity",
-    description:
-      "Asistente inteligente para resúmenes clínicos, análisis de información y apoyo en la gestión de la clínica.",
+    id: "turnos-online",
+    name: "Turnos online",
+    description: "Tu página para que los pacientes saquen turno solos, las 24 horas. Incluida desde Pro; Start la puede sumar.",
   },
   {
-    id: "auditoria",
-    name: "Auditoría",
-    description:
-      "Registro y trazabilidad de acciones para control interno, seguridad y seguimiento de actividad.",
+    id: "automatizaciones-n8n",
+    name: "Automatizaciones completas",
+    description: "Las 126 automatizaciones y el Agente 24/7 por WhatsApp. Incluidas en Enterprise; los demás planes las pueden sumar.",
+  },
+  {
+    id: "esther-ia",
+    name: "Esther Infinity",
+    description: "La asistente que responde con los datos reales de tu clínica y hace cosas con tu confirmación.",
   },
   {
     id: "marketing",
     name: "Marketing y captación",
-    description:
-      "Herramientas para campañas, captación de pacientes y seguimiento de oportunidades.",
-  },
-  {
-    id: "comunicacion",
-    name: "Comunicación",
-    description:
-      "Herramientas para comunicación y seguimiento de pacientes a través de los canales habilitados.",
+    description: "De dónde vienen tus pacientes, referidos, ideas para redes y campañas medidas con la agenda.",
   },
   {
     id: "inventario",
     name: "Inventario",
-    description: "Control de insumos, existencias, movimientos y disponibilidad.",
+    description: "Stock, kits que se descuentan solos al atender y pedidos al proveedor por WhatsApp.",
   },
   {
     id: "recursos-humanos",
     name: "Recursos Humanos",
-    description:
-      "Gestión del equipo, empleados, asistencia, vacaciones, documentación y procesos internos.",
+    description: "Fichaje desde el celular, vacaciones, licencias, comisiones y nómina.",
   },
   {
     id: "analitica-avanzada",
     name: "Analítica avanzada",
-    description: "Indicadores y análisis avanzados para conocer el rendimiento de la clínica.",
+    description: "Cómo está tu clínica, metas del mes y resumen para el dueño por correo y WhatsApp.",
   },
   {
-    id: "laboratorio",
-    name: "Laboratorio",
-    description: "Gestión y seguimiento de trabajos enviados al laboratorio.",
-  },
-  {
-    id: "estudios-diagnostico",
-    name: "Estudios y diagnóstico",
-    description: "Gestión de estudios, imágenes, diagnósticos y documentación clínica asociada.",
+    id: "auditoria",
+    name: "Auditoría",
+    description: "Quién hizo qué y cuándo, para control interno y seguridad.",
   },
   {
     id: "integraciones",
     name: "Integraciones",
-    description: "Conexión de Cloud Esther con servicios externos y herramientas compatibles.",
-  },
-  {
-    id: "automatizaciones-n8n",
-    name: "Automatizaciones inteligentes",
-    description: "Automatización de procesos y flujos de trabajo con el motor interno de Esther.",
+    description: "WhatsApp Business, Mercado Pago, calendario del celular y webhooks para tu sistema.",
   },
 ];
 
@@ -489,6 +329,22 @@ export const modulesOfInterest = [
  */
 export const faqs = [
   {
+    q: "¿En qué países funciona?",
+    a: "En Argentina, Uruguay, Chile, Colombia, Perú, Ecuador, Paraguay, Costa Rica, Panamá, México y España. Cada clínica trabaja con su moneda, su identificación fiscal y los feriados de su país.",
+  },
+  {
+    q: "¿Cómo me pagan mis pacientes?",
+    a: "Les mandás un link de pago. Donde existe Mercado Pago, pagan online y la plata va directo a tu cuenta. Además pueden pagarte con la billetera de tu país (Nequi, Yape, Plin, SINPE Móvil, Yappy, Bizum, MODO…) o por transferencia, y avisar «Ya pagué» con el comprobante.",
+  },
+  {
+    q: "¿Mis pacientes pueden sacar turno solos?",
+    a: "Sí. Desde Pro tenés tu página de turnos online: el paciente elige el motivo, el profesional, el día y la hora, y el turno entra a tu agenda. Solo ofrece horarios libres de verdad (respeta horarios, ausencias, feriados y sedes).",
+  },
+  {
+    q: "¿Puedo llevarme mis datos?",
+    a: "Sí, cuando quieras. Desde Configuración descargás todos los datos de tu clínica en un Excel. Son tuyos.",
+  },
+  {
     q: "¿Cloud Esther sirve para cualquier clínica?",
     a: "Sí. Cloud Esther funciona como una plataforma SaaS multitenant para consultorios, clínicas con varias sucursales y organizaciones odontológicas.",
   },
@@ -522,7 +378,7 @@ export const faqs = [
   },
   {
     q: "¿Existe período de prueba?",
-    a: "Podés explorar una demostración de la plataforma con datos de ejemplo antes de contratar.",
+    a: "Sí. Podés probar el demo completo: arranca en blanco, igual que tu clínica real, para que cargues tus propios datos y veas cómo funciona.",
   },
   {
     q: "¿El equipo de Cloud Esther puede ver los datos de mi clínica?",
@@ -538,6 +394,6 @@ export const faqs = [
   },
   {
     q: "¿Cloud Esther tiene inteligencia artificial?",
-    a: "Sí. Esther Infinity forma parte de los planes superiores y está orientada al apoyo de la gestión, análisis y procesos clínicos definidos por la plataforma.",
+    a: "Sí. Esther Infinity (Plus y Enterprise) responde con los datos reales de tu clínica —turnos, deudas, caja, stock— y puede agendar turnos o mandar recordatorios con tu confirmación. Cada persona ve solo lo que le corresponde.",
   },
 ];

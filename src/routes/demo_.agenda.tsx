@@ -52,6 +52,8 @@ import { storePortal } from "@/lib/cloud-esther/portal-store";
 import { recuperarTurno, vencerOfertas } from "@/lib/cloud-esther/recuperacion-turnos";
 import { useEquipo } from "@/lib/cloud-esther/equipo-store";
 import { fueraDeHorario, sedesDeMiembro, trabajaEnSede } from "@/lib/cloud-esther/equipo-profesional-data";
+import { FeriadosClinica } from "@/components/cloud-esther/FeriadosClinica";
+import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
 import { useMisSedes } from "@/lib/cloud-esther/sedes";
 import { usePacientes } from "@/lib/cloud-esther/pacientes";
 import { useTodosLosRegistros } from "@/components/cloud-esther/PacienteSecciones";
@@ -108,6 +110,7 @@ type Vista = "dia" | "semana" | "mes" | "turnos";
 type ModalActivo =
   | { tipo: "cita"; turno?: Turno; prefill?: Partial<NuevaCita>; esperaId?: number }
   | { tipo: "bloqueo" }
+  | { tipo: "feriados" }
   | { tipo: "espera" }
   | { tipo: "tarea" }
   | { tipo: "tiempos" }
@@ -2098,6 +2101,7 @@ function SemanaGrid({
   hoy,
   turnos,
   bloqueos,
+  feriadoDe,
   onEditar,
   onAgendar,
 }: {
@@ -2105,6 +2109,7 @@ function SemanaGrid({
   hoy: string;
   turnos: Turno[];
   bloqueos: Bloqueo[];
+  feriadoDe: (fecha: string) => { nombre: string } | undefined;
   onEditar: (turno: Turno) => void;
   onAgendar: (fecha: string, hora: string) => void;
 }) {
@@ -2138,6 +2143,11 @@ function SemanaGrid({
                 <span className="text-[10px] font-medium text-muted-foreground">
                   {n ? `${n} ${n === 1 ? "turno" : "turnos"}` : "—"}
                 </span>
+                {feriadoDe(fecha) && (
+                  <span title={feriadoDe(fecha)!.nombre} className="max-w-full truncate rounded-full bg-rose-100 px-1.5 text-[9.5px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    {feriadoDe(fecha)!.nombre}
+                  </span>
+                )}
               </div>
             );
           })}
@@ -2548,10 +2558,12 @@ function MiniCalendario({
 function MesView({
   fecha,
   turnos,
+  feriadoDe,
   onEditar,
 }: {
   fecha: string;
   turnos: Turno[];
+  feriadoDe: (fecha: string) => { nombre: string } | undefined;
   onEditar: (turno: Turno) => void;
 }) {
   const dias = obtenerDiasMes(fecha);
@@ -2612,6 +2624,11 @@ function MesView({
                   )}
                 </div>
 
+                {feriadoDe(fechaDia) && (
+                  <p title={feriadoDe(fechaDia)!.nombre} className="mb-1 truncate rounded-md bg-rose-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    {feriadoDe(fechaDia)!.nombre}
+                  </p>
+                )}
                 <div className="space-y-1">
                   {turnosDia.slice(0, 3).map((turno) => {
                     const accent = ESTADO_ACCENT[turno.estado];
@@ -2655,7 +2672,10 @@ function AgendaInner() {
   const [fechaVista, setFechaVista] = useState(hoyISO);
 
   // Agenda de la empresa de la sesión (se conserva al navegar; no se cruza entre empresas).
-  const { turnos, bloqueos, espera, recordatorios, tareas, ajustes } = storeAgenda.usar();
+  const { turnos, bloqueos, espera, recordatorios, tareas, ajustes, feriados = [] } = storeAgenda.usar();
+  // Feriados y días que cierra la clínica (Configuración › Feriados, o el botón de acá)
+  const feriadoDe = (f: string) => feriados.find((x) => x.fecha === f);
+  const avisoFeriadoRef = useRef("");
   // Tiempos de la agenda: los define la clínica (cada cuántos minutos y duración habitual)
   const { intervalo, duracion: duracionHabitual } = tiemposAgenda(ajustes);
   const setTurnos = setTurnosStore;
@@ -2666,7 +2686,8 @@ function AgendaInner() {
 
   // Recuperación automática de turnos: disponible si la clínica tiene el módulo de Automatizaciones
   // (plan 4, o plan 1/2/3 que lo contrataron como adicional).
-  const { plan } = useCloudEsther();
+  const { plan, clinic: clinicAg } = useCloudEsther();
+  const settingsAg = useClinicSettings(clinicAg);
   const moduloAuto = MODULES.find((m) => m.id === "automatizaciones");
   const autoDisponible = !!moduloAuto && availableIn(moduloAuto, plan);
   // Al abrir la agenda, se vencen las ofertas que pasaron su plazo.
@@ -2685,6 +2706,8 @@ function AgendaInner() {
   };
   const { pacientes: listaPacientes } = usePacientes();
   const real = useClinicaReal();
+  const realAg = real;
+  const paisClinica = (real?.sesion.clinica.pais || settingsAg.datosClinica.pais || "").toUpperCase();
   const { usuario, clinica: clinicaSesion } = useSesion();
   const odontologosEquipo = miembros
     .filter((m) => m.role === "odontologo" && m.status !== "inactivo")
@@ -2857,6 +2880,8 @@ function AgendaInner() {
 
   /* Horarios libres del día visto (según filtros de odontólogo/gabinete si hay). */
   const horariosLibres = horariosDelDia(intervalo).filter((hora) => {
+    // Feriado o día cerrado: no se ofrecen horarios libres
+    if (feriadoDe(fechaVista)) return false;
     // Si se está viendo la agenda de alguien que no está ese día, no hay horarios libres
     if (filtros.odontologo && ausenciaDe(filtros.odontologo, fechaVista)) return false;
     const h0 = aMinutos(hora);
@@ -3063,6 +3088,15 @@ function AgendaInner() {
       return;
     }
     avisoFueraRef.current = "";
+    // Feriado o día cerrado: se avisa y, si se insiste, se da igual
+    const fer = feriadoDe(c.fecha);
+    const claveFer = `${c.fecha}|${c.hora}`;
+    if (fer && !(editando && editando.fecha === c.fecha) && avisoFeriadoRef.current !== claveFer) {
+      avisoFeriadoRef.current = claveFer;
+      show(`Ese día la clínica no atiende (${fer.nombre}). Si igual querés darlo, tocá guardar de nuevo.`);
+      return;
+    }
+    avisoFeriadoRef.current = "";
 
     if (editando) {
       setTurnos((prev) => prev.map((t) => (t.id === editando.id ? { ...t, ...c } : t)));
@@ -3238,6 +3272,14 @@ function AgendaInner() {
                     >
                       <Globe className="size-3.5" />
                       Turnos online
+                    </button>
+                    <button
+                      onClick={() => setModal({ tipo: "feriados" })}
+                      className="btn-ce-outline"
+                      title="Feriados del país y días que la clínica no atiende"
+                    >
+                      <CalendarX className="size-3.5" />
+                      Feriados
                     </button>
                     {agendaAvanzada && (
                     <button
@@ -3455,6 +3497,24 @@ function AgendaInner() {
                     )}
 
                     {(() => {
+                      const fer = feriadoDe(fechaVista);
+                      if (!fer) return null;
+                      const k = turnosDia.filter((t) => t.estado !== "Cancelada").length;
+                      return (
+                        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-rose-500/20 bg-rose-50 px-3 py-2 text-xs text-rose-900 dark:bg-rose-500/10 dark:text-rose-200">
+                          <CalendarX className="size-4 shrink-0 text-rose-600" />
+                          <span className="font-semibold">
+                            {fer.origen === "pais" ? "Feriado" : "La clínica no atiende"}: {fer.nombre}
+                          </span>
+                          {k > 0 && <b className="text-destructive">· {k} turno{k === 1 ? "" : "s"} para pasar</b>}
+                          <button type="button" onClick={() => setModal({ tipo: "feriados" })} className="ml-auto font-semibold text-rose-700 hover:underline dark:text-rose-300">
+                            Ver días cerrados
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    {(() => {
                       // Quién no está este día (Equipo → Ausencias): no se le pueden dar turnos
                       const fuera = ausencias
                         .filter((a) => a.desde <= fechaVista && a.hasta >= fechaVista)
@@ -3524,6 +3584,7 @@ function AgendaInner() {
                       hoy={hoy}
                       turnos={turnosSemana}
                       bloqueos={bloqueos}
+                      feriadoDe={feriadoDe}
                       onAgendar={abrirCitaEn}
                       onEditar={(turno) =>
                         setModal({
@@ -3544,6 +3605,7 @@ function AgendaInner() {
                     <MesView
                       fecha={fechaVista}
                       turnos={turnosMes}
+                      feriadoDe={feriadoDe}
                       onEditar={(turno) =>
                         setModal({
                           tipo: "cita",
@@ -3983,6 +4045,16 @@ function AgendaInner() {
             onClose={cerrarModal}
           >
             <TurnosOnlinePanel onToast={show} />
+          </Modal>
+        )}
+
+        {modal?.tipo === "feriados" && (
+          <Modal
+            title="Feriados y días que cerrás"
+            subtitle="Se marcan en la agenda y en los turnos online no se ofrecen horarios."
+            onClose={cerrarModal}
+          >
+            <FeriadosClinica pais={paisClinica} puedeEditar={!realAg || realAg.rol === "admin"} onToast={show} />
           </Modal>
         )}
 

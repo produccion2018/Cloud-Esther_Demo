@@ -240,7 +240,15 @@ export const TRATAMIENTOS = [
 /* Estado de la agenda separado por empresa: se conserva al navegar por el demo
    y ninguna clínica ve los turnos de otra. TODO backend: API de turnos por clinicId. */
 /** Feriado o día que la clínica no atiende (lo carga cada clínica: varían por país y ciudad). */
-export type Feriado = { id: number; fecha: string; nombre: string };
+export type Feriado = {
+  id: number;
+  fecha: string;
+  nombre: string;
+  /** «pais»: feriado nacional cargado solo; sin origen: día que cerró la clínica */
+  origen?: "pais";
+  /** Varios días seguidos cargados juntos (ej.: vacaciones de la clínica) */
+  grupo?: number;
+};
 
 export type EstadoAgenda = {
   turnos: Turno[];
@@ -250,6 +258,8 @@ export type EstadoAgenda = {
   tareas: Tarea[];
   /** Feriados y cierres de la clínica (opcional: los datos guardados antes no lo traen). */
   feriados?: Feriado[];
+  /** Feriados del país ya cargados (país, años) y los que la clínica quitó, para no volver a ponerlos */
+  feriadosPais?: { pais: string; anios: number[]; quitados: string[] };
   /** Ofertas de recuperación de turnos liberados (opcional en datos viejos). */
   ofertas?: Oferta[];
   /** Tiempos de la agenda de la clínica (opcional en datos viejos). */
@@ -314,6 +324,7 @@ export const setEsperaStore = setterAgenda("espera");
 export const setRecordatoriosStore = setterAgenda("recordatorios");
 export const setTareasStore = setterAgenda("tareas");
 export const setFeriadosStore = setterAgenda("feriados");
+export const setFeriadosPaisStore = setterAgenda("feriadosPais");
 export const setOfertasStore = setterAgenda("ofertas");
 export const setAjustesAgendaStore = setterAgenda("ajustes");
 

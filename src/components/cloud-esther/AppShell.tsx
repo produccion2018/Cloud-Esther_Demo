@@ -9,6 +9,7 @@ import { Link, Navigate, useRouterState } from "@tanstack/react-router";
 import { Bell, CalendarDays, Check, ChevronDown, LayoutDashboard, LifeBuoy, Lock, LogOut, Menu, MoreHorizontal, RotateCcw, Settings, ShieldCheck, Stethoscope, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMayusculaEnNombres } from "@/lib/cloud-esther/sedes";
+import { useFeriadosDelPais } from "@/lib/cloud-esther/feriados-pais";
 import { useMarca } from "@/lib/cloud-esther/marca";
 import {
   MODULES,
@@ -1340,6 +1341,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => setMontadoShell(true), []);
   // Sedes y nombres del equipo siempre con mayúscula inicial (arregla lo ya guardado una vez)
   useSonidoDeUrgentes(montadoShell);
+  // Feriados del país cargados solos en la agenda (los quita o agrega cada clínica)
+  const paisFeriados = (real?.sesion.clinica.pais || settings.datosClinica.pais || "").toUpperCase();
+  useFeriadosDelPais(paisFeriados, montadoShell && (!real || real.rol === "admin") && !real?.sesion.soporte, !!real);
   useMayusculaEnNombres(clinic, montadoShell && (!real || real.rol === "admin") && !real?.sesion.soporte, !!real);
   // Clínica real: odontograma, radiografías y configuración llegan del servidor antes de mostrarse
   const almacenListo = useAlmacenClinicoListo();

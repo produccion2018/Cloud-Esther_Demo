@@ -22,6 +22,7 @@ import {
   Plus,
   Search,
   ChevronRight,
+  CalendarX,
   Download,
   ExternalLink,
   LockKeyhole,
@@ -40,6 +41,7 @@ import { idFiscalDe } from "@/lib/cloud-esther/id-fiscal";
 import { PAISES_FISCALES, setFacturacion, storeFacturacion } from "@/lib/cloud-esther/facturacion-store";
 import { capitalizarSede } from "@/lib/utils";
 import { descargarCopiaCompleta } from "@/lib/cloud-esther/copia-datos";
+import { FeriadosClinica } from "@/components/cloud-esther/FeriadosClinica";
 import { ModulosAdicionales } from "@/components/cloud-esther/facturacion/ModulosAdicionales";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { SLUG_DEMO } from "@/lib/clinica/demo-admin";
@@ -292,6 +294,7 @@ export function ConfiguracionModule({ onToast }: Props) {
               nombreSesion={sesion?.clinica.nombre ?? ""}
             />
           )}
+          {tab === "general" && <FeriadosConfig pais={settings.datosClinica.pais} onToast={onToast} />}
           {tab === "general" && <TusDatos settings={settings} actualizar={actualizar} onToast={onToast} />}
 
           {tab === "miplan" && <MiPlanStartTab onToast={onToast} />}
@@ -1152,6 +1155,27 @@ function IntegracionesTab({ irAMiPlan }: { irAMiPlan: () => void }) {
           </button>
         </p>
       )}
+    </div>
+  );
+}
+
+function FeriadosConfig({ pais, onToast }: { pais: string; onToast: (msg: string) => void }) {
+  const real = useClinicaReal();
+  const puedeEditar = !real || real.rol === "admin";
+  useEffect(() => {
+    if (window.location.hash === "#feriados")
+      window.setTimeout(() => document.getElementById("feriados")?.scrollIntoView({ behavior: "smooth" }), 300);
+  }, []);
+  return (
+    <div id="feriados" className={`${CARD} mt-4 scroll-mt-24 p-5`}>
+      <SectionHeader
+        icon={CalendarX}
+        title="Feriados y días que cerrás"
+        description="La Agenda los marca y los turnos online no ofrecen horarios esos días."
+      />
+      <div className="mt-4">
+        <FeriadosClinica pais={real?.sesion.clinica.pais || pais} puedeEditar={puedeEditar} onToast={onToast} />
+      </div>
     </div>
   );
 }

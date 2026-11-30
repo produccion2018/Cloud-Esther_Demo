@@ -505,7 +505,6 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
   }, [slugEquipo]);
   const [seleccionado, setSeleccionado] = useState<string | null>(miembros[0]?.id ?? null);
   const miembro = miembros.find((m) => m.id === seleccionado) ?? miembros[0];
-  const [busqueda, setBusqueda] = useState("");
 
   const cambiarDia = (dia: ScheduleDay["day"], cambios: Partial<ScheduleDay>) => {
     if (!miembro) return;
@@ -515,164 +514,43 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
     }));
   };
 
-  const copiarLunesATodos = () => {
+  // Guarda el día SIN pausa (quita las claves del almuerzo del todo)
+  const sinAlmuerzo = (dia: ScheduleDay["day"]) => {
     if (!miembro) return;
-    const lunes = miembro.schedule.find((d) => d.day === "Lunes");
-    if (!lunes) return;
     actualizarMiembro(miembro.id, (m) => ({
       ...m,
-      schedule: m.schedule.map((d) =>
-        d.active
-          ? {
-              ...d,
-              start: lunes.start,
-              end: lunes.end,
-              ...(lunes.breakStart !== undefined ? { breakStart: lunes.breakStart } : {}),
-              ...(lunes.breakEnd !== undefined ? { breakEnd: lunes.breakEnd } : {}),
-            }
-          : d,
-      ),
+      schedule: m.schedule.map((d) => {
+        if (d.day !== dia) return d;
+        const { breakStart: _a, breakEnd: _b, ...resto } = d;
+        return resto;
+      }),
     }));
-    onToast("Horario del lunes copiado a los días que atiende");
   };
 
   if (!miembro) return <VacioEquipo accion="cargar acá sus días y horarios" />;
 
   const totalSemana = miembro.schedule.reduce((t, d) => t + minutosDia(d), 0);
 
-  const q = busqueda.trim().toLowerCase();
-  const encontrados = miembros
-    .filter((m) => m.status !== "inactivo")
-    .filter((m) =>
-      !q
-        ? true
-        : `${m.firstName} ${m.lastName} ${(m.specialties ?? []).join(" ")} ${m.office ?? ""}`
-            .toLowerCase()
-            .includes(q),
-    );
-
   return (
     <div className="space-y-4">
-      {/* Buscador rápido de horarios (punto 8): días/horas, días libres y dónde atiende cada uno. */}
-      <div className={CARD}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-base font-semibold">Buscador de horarios</p>
-            <p className="text-xs text-muted-foreground">
-              Días y horas de cada profesional, sus días libres y en qué sede atiende.
-            </p>
-          </div>
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, especialidad o sede…"
-            className="h-9 w-full rounded-xl border border-primary/15 bg-card px-3 text-sm sm:w-72"
-            aria-label="Buscar horarios"
-          />
-        </div>
-        <div className="mt-3 space-y-2.5">
-          {encontrados.length === 0 && (
-            <p className="rounded-xl bg-muted/40 px-3 py-4 text-center text-sm text-muted-foreground">
-              Nadie coincide con «{busqueda}».
-            </p>
-          )}
-          {encontrados.map((m) => {
-            const activos = m.schedule.filter((d) => d.active);
-            const tot = m.schedule.reduce((t, d) => t + minutosDia(d), 0);
-            return (
-              <div key={m.id} className="rounded-2xl border border-primary/10 bg-card p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      {m.firstName} {m.lastName}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {ROL_CORTO[m.role] ?? m.role}
-                      {m.office ? ` · ${m.office}` : ""}
-                      {m.specialties?.length ? ` · ${m.specialties.join(", ")}` : ""}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-                    {activos.length ? `${horasTexto(tot)} / semana` : "Sin días cargados"}
-                  </span>
-                </div>
-                <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  {m.schedule.map((d) => (
-                    <div
-                      key={d.day}
-                      className={`rounded-lg px-2 py-1.5 text-center ${d.active ? "bg-primary/[0.06]" : "bg-muted/40"}`}
-                    >
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                        {DIA_CORTO[d.day]}
-                      </p>
-                      {d.active ? (
-                        <>
-                          <p className="mt-0.5 text-[11px] font-semibold tabular-nums">
-                            {d.start}–{d.end}
-                          </p>
-                          {d.breakStart && d.breakEnd && (
-                            <p className="text-[9px] text-muted-foreground tabular-nums">
-                              corte {d.breakStart}–{d.breakEnd}
-                            </p>
-                          )}
-                        </>
-                      ) : (
-                        <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">Libre</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+      {/* Cómo funciona, en una línea */}
+      <div className={`${CARD} flex items-start gap-3 bg-gradient-to-br from-card via-card to-primary/[0.05]`}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Clock className="size-4.5" />
+        </span>
+        <div className="text-sm">
+          <p className="font-semibold text-foreground">Los horarios de atención de tu equipo</p>
+          <p className="mt-0.5 text-muted-foreground">
+            Elegí a la persona, marcá qué días trabaja, a qué hora entra y sale y, si corta para almorzar, de qué hora a qué
+            hora. La Agenda y tu página de turnos solo ofrecen turnos en ese horario.
+          </p>
         </div>
       </div>
 
-      {/* Para qué sirve */}
-      <div className={`${CARD} bg-gradient-to-br from-card via-card to-primary/[0.05]`}>
-        <p className="text-base font-semibold">¿Para qué sirve esta sección?</p>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Acá definís{" "}
-          <b className="text-foreground">
-            qué días y en qué horario atiende cada persona del equipo
-          </b>
-          . La Agenda usa estos horarios: solo ofrece turnos libres cuando hay un odontólogo
-          atendiendo.
-        </p>
-        <ol className="mt-3 grid gap-2 text-xs md:grid-cols-3">
-          {[
-            ["1", "Elegí a la persona", "En la lista de la izquierda."],
-            [
-              "2",
-              "Marcá los días que atiende",
-              "Con su hora de entrada, salida y pausa (opcional).",
-            ],
-            [
-              "3",
-              "Revisá la cobertura",
-              "Abajo ves en cada hora cuántos odontólogos quedan libres y quiénes atienden.",
-            ],
-          ].map(([n, t, d]) => (
-            <li
-              key={n}
-              className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-background/70 p-3"
-            >
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
-                {n}
-              </span>
-              <span>
-                <span className="block font-semibold text-foreground">{t}</span>
-                <span className="text-muted-foreground">{d}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         <div className={`${CARD} h-fit p-2`}>
           <p className="px-2.5 pb-1 pt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-            Equipo
+            1 · Elegí a la persona
           </p>
           <ul className="space-y-1">
             {miembros.map((m) => {
@@ -683,9 +561,7 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
                     type="button"
                     onClick={() => setSeleccionado(m.id)}
                     className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                      m.id === miembro.id
-                        ? "bg-primary/10 ring-1 ring-primary/25"
-                        : "hover:bg-muted/60"
+                      m.id === miembro.id ? "bg-primary/10 ring-1 ring-primary/25" : "hover:bg-muted/60"
                     }`}
                   >
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary">
@@ -694,8 +570,7 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{nombre(m)}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">
-                        {ROLE_LABEL[m.role]} ·{" "}
-                        {horas ? `${horasTexto(horas)} por semana` : "No tiene horario"}
+                        {ROLE_LABEL[m.role]} · {horas ? `${horasTexto(horas)} por semana` : "Sin horario"}
                       </span>
                     </span>
                   </button>
@@ -714,129 +589,424 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
               </p>
             </div>
             <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              Total semanal: {horasTexto(totalSemana)}
+              Trabaja {horasTexto(totalSemana)} por semana
             </span>
+          </div>
+
+          <ArmarSemana miembro={miembro} onAplicar={(schedule) => {
+            actualizarMiembro(miembro.id, (m) => ({ ...m, schedule }));
+            onToast(`Listo: horario de ${nombre(miembro)} guardado`);
+          }} />
+
+          <p className="mt-5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            3 · ¿Algún día es distinto? Cambialo acá
+          </p>
+          <div className="mt-2 space-y-2">
+            {miembro.schedule.length === 0 && (
+              <p className="rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] p-3 text-xs text-muted-foreground">
+                Todavía no tiene días cargados: usá «Armá su semana» de arriba.
+              </p>
+            )}
+            {miembro.schedule.map((d) => {
+              const problema = problemaDelDia(d);
+              const conAlmuerzo = !!(d.breakStart || d.breakEnd);
+              return (
+                <div
+                  key={d.day}
+                  className={`rounded-xl border p-3 text-xs ${
+                    problema
+                      ? "border-rose-300 bg-rose-50/60"
+                      : d.active
+                        ? "border-primary/20 bg-primary/[0.03]"
+                        : "border-border/60 bg-muted/20"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <label className="flex w-[118px] shrink-0 cursor-pointer items-center gap-2.5">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={d.active}
+                        aria-label={`${d.day}: ${d.active ? "trabaja" : "no trabaja"}`}
+                        onClick={() => cambiarDia(d.day, { active: !d.active })}
+                        className={`relative h-5 w-9 shrink-0 rounded-full transition ${d.active ? "bg-primary" : "bg-muted-foreground/30"}`}
+                      >
+                        <span
+                          className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${d.active ? "left-[18px]" : "left-0.5"}`}
+                        />
+                      </button>
+                      <span className="text-sm font-semibold">{d.day}</span>
+                    </label>
+                    {d.active ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="text-muted-foreground">De</span>
+                          <input
+                            type="time"
+                            value={d.start}
+                            onChange={(e) => cambiarDia(d.day, { start: e.target.value })}
+                            className={INPUT_HORA}
+                            aria-label={`Entrada del ${d.day}`}
+                          />
+                          <span className="text-muted-foreground">a</span>
+                          <input
+                            type="time"
+                            value={d.end}
+                            onChange={(e) => cambiarDia(d.day, { end: e.target.value })}
+                            className={INPUT_HORA}
+                            aria-label={`Salida del ${d.day}`}
+                          />
+                        </span>
+                        {conAlmuerzo ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 ring-1 ring-amber-200">
+                            <span className="font-medium text-amber-900">Almuerzo</span>
+                            <input
+                              type="time"
+                              value={d.breakStart ?? ""}
+                              onChange={(e) => cambiarDia(d.day, { breakStart: e.target.value })}
+                              className={INPUT_HORA}
+                              aria-label={`Empieza el almuerzo del ${d.day}`}
+                            />
+                            <span className="text-amber-900/70">a</span>
+                            <input
+                              type="time"
+                              value={d.breakEnd ?? ""}
+                              onChange={(e) => cambiarDia(d.day, { breakEnd: e.target.value })}
+                              className={INPUT_HORA}
+                              aria-label={`Termina el almuerzo del ${d.day}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => sinAlmuerzo(d.day)}
+                              className="grid size-6 place-items-center rounded-md text-amber-900/70 hover:bg-amber-100"
+                              aria-label={`Quitar el almuerzo del ${d.day}`}
+                              title="Quitar el almuerzo"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => cambiarDia(d.day, almuerzoSugerido(d))}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-primary hover:bg-primary/10"
+                          >
+                            <Plus className="size-3.5" /> Agregar almuerzo
+                          </button>
+                        )}
+                        <span className="ml-auto text-xs font-semibold tabular-nums">{horasTexto(minutosDia(d))}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">No trabaja: ese día no se dan turnos con {miembro.firstName}.</span>
+                    )}
+                  </div>
+                  {d.active && <BarraDelDia d={d} />}
+                  {problema && <p className="mt-1.5 font-medium text-rose-700">{problema}</p>}
+                </div>
+              );
+            })}
           </div>
 
           <SedesDelMiembro miembro={miembro} onToast={onToast} />
 
-          <div className="mt-4 space-y-2">
-            {miembro.schedule.length === 0 && (
-              <p className="rounded-xl border border-dashed border-primary/25 bg-primary/[0.03] p-3 text-xs text-muted-foreground">
-                Este integrante todavía no tiene días de atención cargados.
-              </p>
-            )}
-            {miembro.schedule.map((d) => (
-              <div
-                key={d.day}
-                className={`grid items-center gap-3 rounded-xl border p-3 text-xs sm:grid-cols-[120px_1fr_auto] ${
-                  d.active ? "border-primary/20 bg-primary/[0.03]" : "border-border/60 bg-muted/20"
-                }`}
-              >
-                <label className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={d.active}
-                    aria-label={`${d.day}: ${d.active ? "atiende" : "no atiende"}`}
-                    onClick={() => cambiarDia(d.day, { active: !d.active })}
-                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${d.active ? "bg-primary" : "bg-muted-foreground/30"}`}
-                  >
-                    <span
-                      className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${d.active ? "left-[18px]" : "left-0.5"}`}
-                    />
-                  </button>
-                  <span>
-                    <span className="block text-sm font-semibold">{d.day}</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {d.active ? "Atiende" : "No atiende"}
-                    </span>
-                  </span>
-                </label>
-                {d.active ? (
-                  <div className="flex flex-wrap items-end gap-3">
-                    <label>
-                      <span className="block text-[10.5px] font-semibold text-muted-foreground">
-                        Entra
-                      </span>
-                      <input
-                        type="time"
-                        value={d.start}
-                        onChange={(e) => cambiarDia(d.day, { start: e.target.value })}
-                        className={INPUT_HORA}
-                      />
-                    </label>
-                    <label>
-                      <span className="block text-[10.5px] font-semibold text-muted-foreground">
-                        Sale
-                      </span>
-                      <input
-                        type="time"
-                        value={d.end}
-                        onChange={(e) => cambiarDia(d.day, { end: e.target.value })}
-                        className={INPUT_HORA}
-                      />
-                    </label>
-                    <span>
-                      <span className="block text-[10.5px] font-semibold text-muted-foreground">
-                        Pausa (opcional)
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <input
-                          type="time"
-                          value={d.breakStart ?? ""}
-                          onChange={(e) => cambiarDia(d.day, { breakStart: e.target.value })}
-                          className={INPUT_HORA}
-                          aria-label={`Inicio de la pausa del ${d.day}`}
-                        />
-                        <span className="text-muted-foreground">a</span>
-                        <input
-                          type="time"
-                          value={d.breakEnd ?? ""}
-                          onChange={(e) => cambiarDia(d.day, { breakEnd: e.target.value })}
-                          className={INPUT_HORA}
-                          aria-label={`Fin de la pausa del ${d.day}`}
-                        />
-                      </span>
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">Ese día la Agenda no le ofrece turnos.</p>
-                )}
-                <span className="text-right text-xs font-semibold tabular-nums">
-                  {d.active ? horasTexto(minutosDia(d)) : "—"}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-            <label className="block max-w-xs flex-1">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Consultorio o box donde atiende (opcional)
-              </span>
-              <input
-                value={miembro.office ?? ""}
-                onChange={(e) =>
-                  actualizarMiembro(miembro.id, (m) => ({ ...m, office: e.target.value }))
-                }
-                placeholder="Ej: Consultorio 1"
-                className={`${INPUT} mt-1`}
-              />
-            </label>
-            <button type="button" onClick={copiarLunesATodos} className="btn-ce-outline">
-              <RotateCcw />
-              Copiar el horario del lunes a los demás días
-            </button>
-          </div>
+          <label className="mt-4 block max-w-xs">
+            <span className="text-xs font-semibold text-muted-foreground">Consultorio o box donde atiende (opcional)</span>
+            <input
+              value={miembro.office ?? ""}
+              onChange={(e) => actualizarMiembro(miembro.id, (m) => ({ ...m, office: e.target.value }))}
+              placeholder="Ej: Consultorio 1"
+              className={`${INPUT} mt-1`}
+            />
+          </label>
           <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Check className="size-3.5 text-emerald-600" />
-            Los cambios se guardan solos: la Agenda y los turnos online los usan al momento.
+            Se guarda solo: la Agenda y tu página de turnos lo usan al momento.
           </p>
           <TurnosFueraDeHorario miembro={miembro} />
         </div>
       </div>
-      <CoberturaSemanal miembros={miembros} />
+
+      {/* Para mirar todo el equipo junto (no hace falta para cargar horarios) */}
+      <details className={`${CARD} group`}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+          <span>Ver los horarios de todo el equipo y qué horas quedan cubiertas</span>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="mt-3 space-y-4">
+          <HorariosDeTodos miembros={miembros} />
+          <CoberturaSemanal miembros={miembros} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/* ---------- ayudas del horario ---------- */
+const aMinutosHora = (h?: string) => {
+  const [a = 0, b = 0] = (h ?? "").split(":").map(Number);
+  return a * 60 + b;
+};
+const aHora = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Almuerzo de 1 hora en el medio de la jornada (redondeado a la hora). */
+function almuerzoSugerido(d: ScheduleDay): Pick<ScheduleDay, "breakStart" | "breakEnd"> {
+  const ini = aMinutosHora(d.start);
+  const fin = aMinutosHora(d.end);
+  const medio = Math.max(ini, Math.min(fin - 60, Math.round((ini + fin) / 2 / 60) * 60 - 60));
+  const desde = fin - ini >= 240 ? Math.max(ini + 60, Math.min(13 * 60, medio)) : medio;
+  return { breakStart: aHora(desde), breakEnd: aHora(desde + 60) };
+}
+
+/** Qué está mal en el día (en palabras simples), o null si está bien. */
+function problemaDelDia(d: ScheduleDay): string | null {
+  if (!d.active) return null;
+  if (!d.start || !d.end) return "Falta la hora de entrada o de salida.";
+  if (aMinutosHora(d.end) <= aMinutosHora(d.start)) return "La hora de salida tiene que ser después de la de entrada.";
+  if (d.breakStart || d.breakEnd) {
+    if (!d.breakStart || !d.breakEnd) return "Completá de qué hora a qué hora es el almuerzo (o quitalo con la ✕).";
+    const bi = aMinutosHora(d.breakStart);
+    const bf = aMinutosHora(d.breakEnd);
+    if (bf <= bi) return "El almuerzo tiene que terminar después de empezar.";
+    if (bi < aMinutosHora(d.start) || bf > aMinutosHora(d.end))
+      return `El almuerzo tiene que estar dentro del horario (de ${d.start} a ${d.end}).`;
+  }
+  return null;
+}
+
+/** Dibujo del día: cuándo atiende (violeta) y cuándo almuerza (ámbar). */
+function BarraDelDia({ d }: { d: ScheduleDay }) {
+  const desde = 6 * 60;
+  const hasta = 23 * 60;
+  const pct = (min: number) => `${(Math.min(Math.max(min, desde), hasta) - desde) / ((hasta - desde) / 100)}%`;
+  const ini = aMinutosHora(d.start);
+  const fin = aMinutosHora(d.end);
+  if (fin <= ini) return null;
+  const bi = d.breakStart && d.breakEnd ? aMinutosHora(d.breakStart) : null;
+  const bf = d.breakStart && d.breakEnd ? aMinutosHora(d.breakEnd) : null;
+  const tramos: { de: number; a: number }[] =
+    bi !== null && bf !== null && bf > bi && bi >= ini && bf <= fin
+      ? [
+          { de: ini, a: bi },
+          { de: bf, a: fin },
+        ]
+      : [{ de: ini, a: fin }];
+  return (
+    <div className="mt-2">
+      <div className="relative h-2.5 overflow-hidden rounded-full bg-muted/70" aria-hidden>
+        {tramos.map((t, i) => (
+          <span
+            key={i}
+            className="absolute inset-y-0 rounded-full bg-primary/70"
+            style={{ left: pct(t.de), width: `calc(${pct(t.a)} - ${pct(t.de)})` }}
+          />
+        ))}
+        {tramos.length === 2 && (
+          <span
+            className="absolute inset-y-0 bg-amber-300"
+            style={{ left: pct(bi ?? 0), width: `calc(${pct(bf ?? 0)} - ${pct(bi ?? 0)})` }}
+          />
+        )}
+      </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">
+        {tramos.length === 2
+          ? `Atiende de ${d.start} a ${d.breakStart}, almuerza de ${d.breakStart} a ${d.breakEnd} y vuelve hasta las ${d.end}.`
+          : `Atiende de corrido de ${d.start} a ${d.end}.`}
+      </p>
+    </div>
+  );
+}
+
+const TODOS_LOS_DIAS: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+/** Paso 2: armar toda la semana de una vez (días + horario + almuerzo) */
+function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (s: ScheduleDay[]) => void }) {
+  const base = miembro.schedule.find((d) => d.active) ?? { start: "09:00", end: "18:00" };
+  const [dias, setDias] = useState<Set<ScheduleDay["day"]>>(
+    () => new Set(miembro.schedule.filter((d) => d.active).map((d) => d.day)),
+  );
+  const [entra, setEntra] = useState(base.start || "09:00");
+  const [sale, setSale] = useState(base.end || "18:00");
+  const tieneAlm = "breakStart" in base && !!base.breakStart;
+  const [almuerza, setAlmuerza] = useState(tieneAlm);
+  const [almDe, setAlmDe] = useState(("breakStart" in base && base.breakStart) || "13:00");
+  const [almA, setAlmA] = useState(("breakEnd" in base && base.breakEnd) || "14:00");
+  // Al cambiar de persona, arranca con lo de esa persona
+  useEffect(() => {
+    const b = miembro.schedule.find((d) => d.active);
+    setDias(new Set(miembro.schedule.filter((d) => d.active).map((d) => d.day)));
+    setEntra(b?.start || "09:00");
+    setSale(b?.end || "18:00");
+    setAlmuerza(!!b?.breakStart);
+    setAlmDe(b?.breakStart || "13:00");
+    setAlmA(b?.breakEnd || "14:00");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [miembro.id]);
+
+  const prueba: ScheduleDay = {
+    day: "Lunes",
+    active: true,
+    start: entra,
+    end: sale,
+    ...(almuerza ? { breakStart: almDe, breakEnd: almA } : {}),
+  };
+  const problema = dias.size ? problemaDelDia(prueba) : "Marcá al menos un día.";
+
+  const aplicar = () => {
+    if (problema) return;
+    onAplicar(
+      TODOS_LOS_DIAS.map((day) =>
+        dias.has(day)
+          ? { day, active: true, start: entra, end: sale, ...(almuerza ? { breakStart: almDe, breakEnd: almA } : {}) }
+          : { day, active: false, start: entra, end: sale },
+      ),
+    );
+  };
+
+  return (
+    <div className="mt-4 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3.5">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted-foreground">2 · Armá su semana</p>
+      <p className="mt-2 text-xs font-semibold text-foreground">¿Qué días trabaja?</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {TODOS_LOS_DIAS.map((day) => {
+          const on = dias.has(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                setDias((prev) => {
+                  const n = new Set(prev);
+                  if (on) n.delete(day);
+                  else n.add(day);
+                  return n;
+                })
+              }
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                on ? "bg-primary text-primary-foreground shadow-sm" : "bg-card text-muted-foreground ring-1 ring-border hover:ring-primary/30"
+              }`}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="font-semibold text-foreground">Entra</span>
+          <input type="time" value={entra} onChange={(e) => setEntra(e.target.value)} className={INPUT_HORA} aria-label="Hora de entrada" />
+          <span className="font-semibold text-foreground">y sale</span>
+          <input type="time" value={sale} onChange={(e) => setSale(e.target.value)} className={INPUT_HORA} aria-label="Hora de salida" />
+        </span>
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-foreground">¿Corta para almorzar?</span>
+          {[
+            { v: false, t: "No, de corrido" },
+            { v: true, t: "Sí" },
+          ].map((o) => (
+            <button
+              key={String(o.v)}
+              type="button"
+              aria-pressed={almuerza === o.v}
+              onClick={() => setAlmuerza(o.v)}
+              className={`rounded-full px-2.5 py-1 font-semibold transition-colors ${
+                almuerza === o.v ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground ring-1 ring-border"
+              }`}
+            >
+              {o.t}
+            </button>
+          ))}
+          {almuerza && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-muted-foreground">de</span>
+              <input type="time" value={almDe} onChange={(e) => setAlmDe(e.target.value)} className={INPUT_HORA} aria-label="Empieza el almuerzo" />
+              <span className="text-muted-foreground">a</span>
+              <input type="time" value={almA} onChange={(e) => setAlmA(e.target.value)} className={INPUT_HORA} aria-label="Termina el almuerzo" />
+            </span>
+          )}
+        </span>
+      </div>
+      {!problema && <BarraDelDia d={prueba} />}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className={`text-xs ${problema ? "font-medium text-rose-700" : "text-muted-foreground"}`}>
+          {problema ??
+            `Se aplica a ${[...dias].length === 6 ? "toda la semana" : TODOS_LOS_DIAS.filter((d) => dias.has(d)).join(", ")}.`}
+        </p>
+        <button type="button" onClick={aplicar} disabled={!!problema} className="btn-ce disabled:opacity-50">
+          <Check /> Guardar horario
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Los horarios de todos, para mirar (antes «Buscador de horarios») */
+function HorariosDeTodos({ miembros }: { miembros: TeamMember[] }) {
+  const [busqueda, setBusqueda] = useState("");
+  const q = busqueda.trim().toLowerCase();
+  const encontrados = miembros
+    .filter((m) => m.status !== "inactivo")
+    .filter((m) =>
+      !q ? true : `${m.firstName} ${m.lastName} ${(m.specialties ?? []).join(" ")} ${m.office ?? ""}`.toLowerCase().includes(q),
+    );
+  return (
+    <div>
+      <input
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        placeholder="Buscar por nombre, especialidad o sede…"
+        className="h-9 w-full rounded-xl border border-primary/15 bg-card px-3 text-sm sm:w-72"
+        aria-label="Buscar horarios"
+      />
+      <div className="mt-3 space-y-2.5">
+        {encontrados.length === 0 && (
+          <p className="rounded-xl bg-muted/40 px-3 py-4 text-center text-sm text-muted-foreground">Nadie coincide con «{busqueda}».</p>
+        )}
+        {encontrados.map((m) => {
+          const activos = m.schedule.filter((d) => d.active);
+          const tot = m.schedule.reduce((t, d) => t + minutosDia(d), 0);
+          return (
+            <div key={m.id} className="rounded-2xl border border-primary/10 bg-card p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">
+                    {m.firstName} {m.lastName}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {ROL_CORTO[m.role] ?? m.role}
+                    {m.office ? ` · ${m.office}` : ""}
+                    {m.specialties?.length ? ` · ${m.specialties.join(", ")}` : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                  {activos.length ? `${horasTexto(tot)} / semana` : "Sin días cargados"}
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                {m.schedule.map((d) => (
+                  <div key={d.day} className={`rounded-lg px-2 py-1.5 text-center ${d.active ? "bg-primary/[0.06]" : "bg-muted/40"}`}>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{DIA_CORTO[d.day]}</p>
+                    {d.active ? (
+                      <>
+                        <p className="mt-0.5 text-[11px] font-semibold tabular-nums">
+                          {d.start}–{d.end}
+                        </p>
+                        {d.breakStart && d.breakEnd && (
+                          <p className="text-[9px] text-muted-foreground tabular-nums">
+                            almuerzo {d.breakStart}–{d.breakEnd}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">Libre</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -117,7 +117,7 @@ function Contratacion() {
   // Viene del demo: el formulario ya aparece completo con lo que cargó (no lo vuelve a escribir)
   const formRef = useRef<HTMLFormElement>(null);
   const [delDemo, setDelDemo] = useState<DatosContratarDemo | null>(null);
-  const [traerDemo, setTraerDemo] = useState(true);
+  const [traerDemo, setTraerDemo] = useState<boolean | null>(null);
   useEffect(() => {
     let vivo = true;
     void datosDelDemoParaContratar().then((d) => {
@@ -145,6 +145,10 @@ function Contratacion() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) ?? "").trim();
+    if (delDemo && traerDemo === null) {
+      setError("Contanos si querés llevar a tu clínica lo que cargaste en el demo.");
+      return;
+    }
     setError(null);
     setEnviando(true);
     const r = await enviarSolicitudContratacion({
@@ -162,7 +166,7 @@ function Contratacion() {
       telefono: v("telefono"),
       comentarios: v("comentarios"),
       web: v("web"),
-      traerDemo: !!delDemo && traerDemo && v("email").toLowerCase() === delDemo.email.toLowerCase(),
+      traerDemo: !!delDemo && traerDemo === true && v("email").toLowerCase() === delDemo.email.toLowerCase(),
     });
     setEnviando(false);
     if (!r.ok) {
@@ -435,21 +439,41 @@ function Contratacion() {
                 </fieldset>
 
                 {delDemo && (
-                  <label className="flex cursor-pointer gap-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] to-fuchsia-500/[0.05] p-4">
-                    <input
-                      type="checkbox"
-                      checked={traerDemo}
-                      onChange={(e) => setTraerDemo(e.target.checked)}
-                      className="mt-1 size-4 shrink-0 accent-[var(--primary)]"
-                    />
-                    <span className="text-sm">
-                      <span className="block font-semibold text-foreground">Llevar a mi clínica lo que cargué en el demo</span>
-                      <span className="mt-0.5 block text-muted-foreground">
-                        Pacientes, turnos, equipo y configuración pasan a tu clínica cuando se activa: no perdés nada de lo que
-                        ya hiciste. Usá el mismo correo del demo ({delDemo.email}).
-                      </span>
-                    </span>
-                  </label>
+                  <fieldset className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] to-fuchsia-500/[0.05] p-4">
+                    <legend className="sr-only">Datos del demo</legend>
+                    <p className="text-sm font-semibold text-foreground">¿Querés llevar a tu clínica lo que cargaste en el demo?</p>
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
+                      Pacientes, turnos, equipo y configuración. Para llevarlo, usá el mismo correo del demo ({delDemo.email}).
+                    </p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {[
+                        { v: true, t: "Sí, llevarlo", d: "Arrancás con todo lo que ya hiciste." },
+                        { v: false, t: "No, empezar de cero", d: "Tu clínica arranca en blanco." },
+                      ].map((o) => (
+                        <label
+                          key={String(o.v)}
+                          className={`flex cursor-pointer gap-2.5 rounded-xl bg-card p-3 ring-1 transition-all ${
+                            traerDemo === o.v ? "ring-2 ring-primary" : "ring-primary/15 hover:ring-primary/30"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="traer-demo"
+                            checked={traerDemo === o.v}
+                            onChange={() => {
+                              setTraerDemo(o.v);
+                              setError(null);
+                            }}
+                            className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+                          />
+                          <span className="text-sm">
+                            <span className="block font-semibold text-foreground">{o.t}</span>
+                            <span className="block text-[12px] text-muted-foreground">{o.d}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 )}
 
                 {error && (

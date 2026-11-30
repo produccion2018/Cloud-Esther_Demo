@@ -359,12 +359,14 @@ export async function invitarAlEquipoDemo(datos: {
   nombre: string;
   rol: RolInvitadoDemo;
   clinicaId: string;
-}): Promise<{ llegaA: string }> {
+}): Promise<{ llegaA: string; enlace: string }> {
   const token = leerGuardado()?.token;
   if (!API_URL || !token) throw new ErrorDatosDemo("Entrá al demo con tu cuenta para invitar.", 401);
   const r = await pedir("POST", "/demo/equipo/invitar", datos, token);
   if (!r.ok) throw new ErrorDatosDemo(await textoError(r), r.status);
-  return (await r.json()) as { llegaA: string };
+  const res = (await r.json()) as { llegaA: string; enlace: string };
+  // El enlace para mandarlo también por WhatsApp (vuelve a este mismo sitio)
+  return { llegaA: res.llegaA, enlace: `${window.location.origin}/login#demoinvitado=${res.enlace}` };
 }
 
 /** ¿Se pueden mandar correos de verdad desde este demo? */

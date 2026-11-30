@@ -1,5 +1,24 @@
 import type { RolClinica } from "@/lib/clinica/api";
 import { claveTenant } from "@/lib/cloud-esther/tenant-store";
+import { clinicaActualId, leerSesionActual } from "@/lib/cloud-esther/auth-store";
+import { demoMandaCorreos, invitarAlEquipoDemo, type RolInvitadoDemo } from "@/lib/cloud-esther/demo-servidor";
+
+/** Demo con servidor: la invitación LLEGA DE VERDAD por correo y la persona entra a esta clínica
+    de prueba con su rol (los roles propios entran como Secretaría). */
+async function mandarInvitacionReal(p: { nombre: string; email: string; rol: RolClinica }): Promise<string | null> {
+  if (!demoMandaCorreos()) return null;
+  try {
+    const r = await invitarAlEquipoDemo({
+      nombre: p.nombre,
+      email: p.email,
+      rol: (["admin", "odontologo", "secretaria", "asistente"].includes(p.rol) ? p.rol : "secretaria") as RolInvitadoDemo,
+      clinicaId: clinicaActualId() ?? "",
+    });
+    return r.enlace;
+  } catch (e) {
+    throw new ErrorDemo(e instanceof Error ? e.message : "No pudimos mandar la invitación.", 502);
+  }
+}
 
 /* Ubicación: src/lib/clinica/demo-admin.ts
    ADMINISTRACIÓN DE LA CLÍNICA EN EL DEMO: las mismas pantallas de una clínica real
@@ -210,6 +229,10 @@ export async function pedidoDemo<T>(metodo: string, ruta: string, cuerpo?: unkno
     for (const x of lista) {
       const email = String(x.email ?? "").toLowerCase();
       if (estado.personas.some((p) => p.email === email)) throw new ErrorDemo(`Ya está en tu equipo: ${email}`, 409);
+    }
+    for (const x of lista) {
+      const email = String(x["email"] ?? "").toLowerCase();
+      await mandarInvitacionReal({ nombre: String(x["nombre"] ?? "Persona"), email, rol: (x["rol"] as RolClinica) ?? "asistente" });
       estado.personas.push({
         id: `demo-n${estado.personas.length + 1}`,
         nombre: String(x.nombre ?? "Persona"),
@@ -259,11 +282,20 @@ export async function pedidoDemo<T>(metodo: string, ruta: string, cuerpo?: unkno
       return r(equipo());
     }
   }
-  const m = /^\/equipo\/([\w-]+)(\/reenviar)?$/.exec(camino ?? "");
+  const m = /^\/equipo\/([\w-]+)(\/reenviar|\/enlace)?$/.exec(camino ?? "");
   if (m) {
     const p = estado.personas.find((x) => x.id === m[1]);
     if (!p) throw new ErrorDemo("Persona no encontrada.", 404);
-    if (m[2]) return r(undefined);
+    if (m[2] === "/enlace") {
+      // Invitar por WhatsApp: el enlace de verdad (también le llega por correo)
+      const enlace = await mandarInvitacionReal({ nombre: p.nombre, email: p.email, rol: p.rol });
+      if (!enlace) throw new ErrorDemo("Entrá al demo con tu cuenta para mandar la invitación por WhatsApp.", 401);
+      return r({ enlace, horas: 7 * 24, nombre: p.nombre, rol: NOMBRE_ROL[p.rol], clinica: leerSesionActual()?.clinica.nombre ?? "tu clínica" });
+    }
+    if (m[2]) {
+      await mandarInvitacionReal({ nombre: p.nombre, email: p.email, rol: p.rol });
+      return r(undefined);
+    }
     const actual = p.rolPropio ?? p.rol;
     if (body.rol && body.rol !== actual) {
       if (p.id === "demo-yo") throw new ErrorDemo("No podés quitarte el rol de Administrador a vos mismo.", 409);

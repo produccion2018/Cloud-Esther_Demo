@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { telefonoInternacional } from "@/lib/clinica/whatsapp";
 import { demoMandaCorreos, invitarAlEquipoDemo } from "@/lib/cloud-esther/demo-servidor";
 import { clinicaActualId } from "@/lib/cloud-esther/auth-store";
 import type { FormEvent, ReactNode } from "react";
@@ -1492,6 +1493,19 @@ export function PortalEquipoMonitor({ onToast }: { onToast: (m: string) => void 
                           >
                             {revocado ? "Reactivar" : "Suspender"}
                           </button>
+                          {!revocado && m.phone && (
+                            <a
+                              href={`https://wa.me/${telefonoInternacional(m.phone)}?text=${encodeURIComponent(
+                                `Hola ${m.firstName}: para entrar al Portal del equipo abrí ${typeof window !== "undefined" ? window.location.origin : ""}/equipo e ingresá con tu correo (${m.email}) y este código: ${(a ?? asegurarAcceso(m.id)).codigo}`,
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={BTN_SECUNDARIO}
+                              title="Mandarle su código por WhatsApp"
+                            >
+                              Mandar código
+                            </a>
+                          )}
                           <a
                             href={`/equipo?vista=${m.id}`}
                             target="_blank"

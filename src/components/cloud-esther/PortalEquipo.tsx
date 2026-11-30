@@ -1,4 +1,5 @@
 import { telefonoInternacional } from "@/lib/clinica/whatsapp";
+import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
 import { useEffect, useRef, useState } from "react";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import type { FormEvent, ReactNode } from "react";
@@ -668,11 +669,22 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
               type="button"
               onClick={() => {
                 setError("");
+                setAviso("");
                 const r = validar();
                 if ("error" in r) return setError(r.error ?? "");
-                setAviso(
-                  `Te enviamos el código por correo y WhatsApp. (Código de práctica: ${r.a.codigo})`,
-                );
+                if (!demoMandaCorreos()) {
+                  setAviso(`Tu código de acceso es ${r.a.codigo}. Guardalo: lo vas a usar cada vez que entres.`);
+                  return;
+                }
+                // Le llega DE VERDAD por correo
+                const nombreClinica = clinica?.nombre ?? "tu clínica";
+                void mandarPruebaDemo({
+                  para: `${r.m.firstName} ${r.m.lastName} (${r.m.email})`.trim(),
+                  asunto: `Tu código para entrar a ${nombreClinica}`,
+                  texto: `Hola ${r.m.firstName}:\n\nTu código de acceso al Portal del equipo de ${nombreClinica} es: ${r.a.codigo}\n\nEntrá en ${window.location.origin}/equipo con tu correo de trabajo y este código.`,
+                })
+                  .then((x) => setAviso(`Listo: te mandamos el código por correo${x.llegaA ? ` (en esta prueba llega a ${x.llegaA})` : ""}.`))
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "No pudimos mandar el código."));
               }}
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
@@ -692,9 +704,8 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
             </button>
           </form>
           <p className="mt-6 rounded-xl border border-dashed border-primary/20 p-3 text-[11px] text-muted-foreground">
-            Para practicar: <b>andres.becerra@cloudesther.com</b> (odontólogo),{" "}
-            <b>ketty.margarita@cloudesther.com</b> (secretaria) o{" "}
-            <b>ketty.margarita@cloudesther.com</b> (asistente), y tocá “Recibir el código”.
+            ¿No tenés tu código? Escribí tu correo de trabajo y tocá <b>«Recibir el código»</b>: te llega por correo. También
+            te lo puede mandar la clínica por WhatsApp.
           </p>
           <Link
             to="/demo/equipo-profesional"

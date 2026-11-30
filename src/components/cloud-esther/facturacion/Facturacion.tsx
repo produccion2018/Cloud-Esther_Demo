@@ -3067,6 +3067,7 @@ function Reportes({ ctx }: { ctx: Ctx }) {
 /* ───────────── Datos fiscales ───────────── */
 
 function DatosFiscales({ ctx }: { ctx: Ctx }) {
+  const real = useClinicaReal();
   const { config } = storeFacturacion.usar();
   const [f, setF] = useState<ConfigFiscal>(config);
   const pf = paisFiscal(f.pais);
@@ -3188,10 +3189,21 @@ function DatosFiscales({ ctx }: { ctx: Ctx }) {
           </button>
         </div>
       </form>
-      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <Copy className="size-3.5" /> La autorización es simulada para practicar. TODO backend:
-        integración con el web service de cada ente fiscal.
-      </p>
+      <div className="flex gap-2.5 rounded-xl border border-primary/15 bg-primary/[0.04] p-3 text-[12px] text-muted-foreground">
+        <Copy className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        {real ? (
+          <p>
+            <b className="text-foreground">Autorización con el ente fiscal de tu país</b> (ARCA, SII, DIAN, SUNAT, SAT,
+            Hacienda…): la activa el equipo de Cloud Esther junto con vos. Hasta entonces, la autorización es de práctica.
+          </p>
+        ) : (
+          <p>
+            <b className="text-foreground">En tu clínica, cada comprobante se autoriza en línea con el ente fiscal de tu país</b>{" "}
+            (ARCA, SII, DIAN, SUNAT, SAT, Hacienda…). En esta prueba la autorización es de práctica, para que veas el circuito
+            completo sin emitir comprobantes reales.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

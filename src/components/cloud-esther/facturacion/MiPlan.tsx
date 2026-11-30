@@ -674,6 +674,7 @@ function PagoForm({
   onCancel: () => void;
   onPagado: (detalle: string, tipo: MedioSuscripcion, guardar: boolean) => void;
 }) {
+  const pagoReal = !!useClinicaReal();
   const guardado = sus.medio;
   const [tipo, setTipo] = useState<MedioSuscripcion>(guardado?.tipo ?? "Tarjeta");
   const [usarGuardada, setUsarGuardada] = useState(guardado?.tipo === "Tarjeta");
@@ -762,10 +763,19 @@ function PagoForm({
           {tipo === "Tarjeta" ? tarjeta.error : error}
         </p>
       )}
-      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <Lock className="size-3" /> Pago simulado para practicar: no se guardan los datos completos
-        de la tarjeta.
-      </p>
+      <div className="flex gap-2.5 rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3 text-[12px] text-emerald-900">
+        <Lock className="mt-0.5 size-3.5 shrink-0" />
+        {pagoReal ? (
+          <p>
+            <b>Pago seguro:</b> los datos completos de la tarjeta no se guardan en Cloud Esther.
+          </p>
+        ) : (
+          <p>
+            <b>Tranquilo, esto es una prueba: no se cobra nada</b> y no se guardan los datos de la tarjeta. Cuando contratás,
+            el pago se procesa con una pasarela segura certificada y tu tarjeta nunca pasa por nuestros servidores.
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={BTN_SECUNDARIO} onClick={onCancel}>
           Cancelar

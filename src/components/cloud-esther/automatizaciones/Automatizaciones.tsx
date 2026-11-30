@@ -1365,7 +1365,7 @@ function comoSale(f: Flujo, c: Canales): { tono: keyof typeof TONO_SALE; texto: 
   const wa = f.pasos.some((p) => p.tipo === "whatsapp");
   const mail = f.pasos.some((p) => p.tipo === "email");
   if (!wa && !mail) return { tono: "interno", texto: "Solo avisos y tareas del equipo" };
-  if (!c.real) return { tono: "demo", texto: "Demo: los mensajes se simulan" };
+  if (!c.real) return { tono: "demo", texto: "Prueba: los mensajes te llegan a tu correo" };
   if (!f.activo) return { tono: "interno", texto: "Pausado: no sale nada" };
   const faltas = [wa && !c.whatsapp ? "conectar WhatsApp" : "", mail && c.correo !== "listo" ? "el correo a pacientes" : ""].filter(Boolean);
   if (faltas.length) return { tono: "falta", texto: `No sale todavía: falta ${faltas.join(" y ")}` };

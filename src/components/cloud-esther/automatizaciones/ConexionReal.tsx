@@ -144,10 +144,19 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
   return (
     <div className="space-y-4">
       {demo && (
-        <p className="rounded-2xl border border-primary/20 bg-primary/[0.05] p-4 text-sm text-muted-foreground">
-          <b className="text-foreground">Demo:</b> esta es la misma pantalla que usa la clínica real. Acá todo se simula (podés
-          escribir cualquier dato); con la clínica contratada, Meta y n8n se conectan de verdad.
-        </p>
+        <div className="flex gap-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] to-fuchsia-500/[0.05] p-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-primary shadow-sm ring-1 ring-primary/15">
+            <ShieldCheck className="size-4.5" />
+          </span>
+          <div className="text-sm">
+            <p className="font-semibold text-foreground">Esta es la misma pantalla que vas a tener en tu clínica</p>
+            <p className="mt-0.5 text-muted-foreground">
+              Al contratar, conectamos juntos el WhatsApp Business de tu clínica y tus automatizaciones con tus propias
+              cuentas. En esta prueba podés recorrer todo con datos de ejemplo, y los mensajes de prueba te llegan a tu correo
+              para que veas exactamente cómo los recibe el paciente.
+            </p>
+          </div>
+        </div>
       )}
       {!est.habilitado && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -207,7 +216,7 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
                     whatsapp: { ...x.whatsapp, conectado: true, phoneId: wa.phoneId, numero: "+54 9 11 5555-0000 · Tu clínica", token: `••••${wa.token.slice(-4)}`, appSecret: wa.appSecret ? `••••${wa.appSecret.slice(-4)}` : "", plantilla: wa.plantilla, idioma: wa.idioma },
                   }));
                   setWa((w) => ({ ...w, token: "", appSecret: "" }));
-                  onToast("Demo: en la clínica real Meta confirma las llaves en este momento");
+                  onToast("Listo. En tu clínica, Meta verifica tus llaves en este momento y los mensajes salen desde el número de tu clínica.");
                   return;
                 }
                 const e = await guardarConexionAutomatizaciones(real!.slug, {
@@ -322,7 +331,7 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
                   void hacer("n8n-test", async () => {
                     if (demo) {
                       await new Promise((r) => setTimeout(r, 600));
-                      onToast("Demo: en la clínica real n8n recibe un evento de prueba firmado");
+                      onToast("Listo. En tu clínica, n8n recibe este aviso al instante, firmado y seguro, y arranca tus flujos.");
                       return;
                     }
                     await probarN8n(real!.slug);

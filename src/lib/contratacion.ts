@@ -30,6 +30,8 @@ export type SolicitudContratacion = {
   comentarios: string;
   /** campo trampa para robots (las personas no lo ven) */
   web: string;
+  /** Llevar a la clínica lo que cargó en el demo (mismo correo) */
+  traerDemo?: boolean;
 };
 
 export type SolicitudGuardada = {
@@ -71,6 +73,7 @@ export async function enviarSolicitudContratacion(
           ...(datos.profesionales ? { profesionales: datos.profesionales } : {}),
           ...(datos.comentarios.trim() ? { comentarios: datos.comentarios } : {}),
           ...(datos.web ? { web: datos.web } : {}),
+          ...(datos.traerDemo ? { traerDemo: true } : {}),
         }),
       });
       if (!r.ok) return { ok: false, error: (await r.text().catch(() => "")) || SIN_CONEXION };

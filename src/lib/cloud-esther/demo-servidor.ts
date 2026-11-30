@@ -105,6 +105,8 @@ export type EstadoDemoServidor = {
   ingresosPermitidos: number;
   /** Por qué está frenado: se terminó el tiempo o no le quedan ingresos */
   bloqueo: "tiempo" | "ingresos" | null;
+  pais?: string;
+  telefono?: string;
 };
 
 /** Reglas de la contraseña del demo (las mismas que valida el servidor). */
@@ -382,6 +384,23 @@ export async function mandarPruebaDemo(datos: {
   const r = await pedir("POST", "/demo/mensajes", { ...datos, texto: datos.texto.slice(0, 4000), asunto: datos.asunto.slice(0, 160), para: datos.para.slice(0, 120) }, token);
   if (!r.ok) throw new ErrorDatosDemo(await textoError(r), r.status);
   return (await r.json()) as { llegaA: string };
+}
+
+export type DatosContratarDemo = { nombre: string; email: string; clinica: string; pais: string; telefono: string };
+
+/** Para CONTRATAR desde el demo: los datos que ya cargó (así no los vuelve a escribir).
+ *  null si en este navegador no hay un demo propio (o entró como invitado). */
+export async function datosDelDemoParaContratar(): Promise<DatosContratarDemo | null> {
+  const g = leerGuardado();
+  if (!API_URL || !g?.token || g.invitado) return null;
+  try {
+    const r = await pedir("GET", "/demo/estado", undefined, g.token);
+    if (!r.ok) return null;
+    const e = (await r.json()) as EstadoDemoServidor;
+    return { nombre: e.nombre, email: e.email, clinica: e.clinica, pais: e.pais ?? "", telefono: e.telefono ?? "" };
+  } catch {
+    return null;
+  }
 }
 
 /** Cerrar la sesión del demo en este navegador. */

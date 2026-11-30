@@ -163,7 +163,9 @@ function DetalleContratacion({ c, puedeActivar }: { c: Contratacion; puedeActiva
     ["Ciudad", c.ciudad || "—"],
     [
       "¿Probó el demo?",
-      c.demo ? `Sí (${c.demo.ingresosUsados} ingreso${c.demo.ingresosUsados === 1 ? "" : "s"})` : "No",
+      c.demo
+        ? `Sí (${c.demo.ingresosUsados} ingreso${c.demo.ingresosUsados === 1 ? "" : "s"})${c.demo.traerDatos ? " · se lleva lo que cargó en el demo al activar" : ""}`
+        : "No",
     ],
   ];
 

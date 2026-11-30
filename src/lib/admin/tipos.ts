@@ -219,7 +219,7 @@ export type Contratacion = {
   /** Notas internas del equipo */
   notas: string;
   /** Si el mismo correo probó el demo */
-  demo: { id: string; verificado: boolean; ingresosUsados: number } | null;
+  demo: { id: string; verificado: boolean; ingresosUsados: number; traerDatos?: boolean } | null;
   clinicaId: string | null;
   resueltaEl: string | null; // ISO
   resueltaPor: string | null;

@@ -10,7 +10,7 @@ import {
   Rocket,
   ShieldCheck,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +35,7 @@ import {
   type SolicitudContratacion,
   type SolicitudGuardada,
 } from "@/lib/contratacion";
-import { usePaisesVenta } from "@/lib/cloud-esther/demo-servidor";
+import { datosDelDemoParaContratar, usePaisesVenta, type DatosContratarDemo } from "@/lib/cloud-esther/demo-servidor";
 import { textoLimites, useConfigPlanes } from "@/lib/cloud-esther/planes-config";
 import type { PlanId } from "@/lib/cloud-esther/data";
 import { PAGO_EN_LINEA } from "@/lib/pago-en-linea";
@@ -114,6 +114,29 @@ function Contratacion() {
   const [paisElegido, setPaisElegido] = useState("");
   const navigate = useNavigate();
   const elegido = plans.find((p) => p.id === plan);
+  // Viene del demo: el formulario ya aparece completo con lo que cargó (no lo vuelve a escribir)
+  const formRef = useRef<HTMLFormElement>(null);
+  const [delDemo, setDelDemo] = useState<DatosContratarDemo | null>(null);
+  const [traerDemo, setTraerDemo] = useState(true);
+  useEffect(() => {
+    let vivo = true;
+    void datosDelDemoParaContratar().then((d) => {
+      if (!vivo || !d) return;
+      setDelDemo(d);
+      const form = formRef.current;
+      const poner = (nombre: string, valor: string) => {
+        const el = form?.elements.namedItem(nombre);
+        if (el instanceof HTMLInputElement && !el.value && valor) el.value = valor;
+      };
+      poner("clinica", d.clinica);
+      poner("contacto", d.nombre);
+      poner("email", d.email);
+      if (d.pais) setPaisElegido((p) => p || d.pais);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const toggle = (m: string) =>
     setModulos((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
@@ -139,6 +162,7 @@ function Contratacion() {
       telefono: v("telefono"),
       comentarios: v("comentarios"),
       web: v("web"),
+      traerDemo: !!delDemo && traerDemo && v("email").toLowerCase() === delDemo.email.toLowerCase(),
     });
     setEnviando(false);
     if (!r.ok) {
@@ -210,6 +234,7 @@ function Contratacion() {
           <AnimatePresence mode="wait">
             {!listo ? (
               <motion.form
+                ref={formRef}
                 key="form"
                 initial={{ opacity: 0, y: 22 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -389,7 +414,7 @@ function Contratacion() {
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="telefono">Teléfono / WhatsApp</Label>
-                      <TelefonoPais pais={paisElegido} />
+                      <TelefonoPais pais={paisElegido} inicial={delDemo?.telefono} />
                     </div>
                     {/* Campo trampa para robots: las personas no lo ven */}
                     <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -408,6 +433,24 @@ function Contratacion() {
                     </div>
                   </div>
                 </fieldset>
+
+                {delDemo && (
+                  <label className="flex cursor-pointer gap-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] to-fuchsia-500/[0.05] p-4">
+                    <input
+                      type="checkbox"
+                      checked={traerDemo}
+                      onChange={(e) => setTraerDemo(e.target.checked)}
+                      className="mt-1 size-4 shrink-0 accent-[var(--primary)]"
+                    />
+                    <span className="text-sm">
+                      <span className="block font-semibold text-foreground">Llevar a mi clínica lo que cargué en el demo</span>
+                      <span className="mt-0.5 block text-muted-foreground">
+                        Pacientes, turnos, equipo y configuración pasan a tu clínica cuando se activa: no perdés nada de lo que
+                        ya hiciste. Usá el mismo correo del demo ({delDemo.email}).
+                      </span>
+                    </span>
+                  </label>
+                )}
 
                 {error && (
                   <p role="alert" className="text-sm font-medium text-destructive">

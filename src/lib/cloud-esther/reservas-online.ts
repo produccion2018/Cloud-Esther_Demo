@@ -3,7 +3,6 @@ import type { ConfigReservaOnline, EstadoAgenda } from "@/lib/cloud-esther/agend
 import type { TeamMember } from "@/lib/cloud-esther/equipo-profesional-data";
 import type { Ausencia } from "@/lib/cloud-esther/equipo-store";
 import { API_URL } from "@/lib/clinica/api";
-import { storeModulosExtra } from "@/lib/cloud-esther/modulos-extra-store";
 
 /* Ubicación: src/lib/cloud-esther/reservas-online.ts
    PÁGINA PÚBLICA DE TURNOS de cada clínica (/turnos/<clínica>).
@@ -17,14 +16,14 @@ import { storeModulosExtra } from "@/lib/cloud-esther/modulos-extra-store";
 
 export type NivelReserva = "start" | "pro" | "plus" | "grupo";
 
+/** La página pública de turnos con reserva online viene INCLUIDA EN TODOS LOS PLANES:
+    Start reserva igual que Pro; Plus suma la confirmación automática y Enterprise, elegir sede. */
 export const nivelReserva = (plan: PlanId | undefined): NivelReserva =>
-  plan === "grupo" ? "grupo" : plan === "avanzada" ? "plus" : plan === "profesional" ? "pro" : "start";
+  plan === "grupo" ? "grupo" : plan === "avanzada" ? "plus" : "pro";
 
-/** Nivel de la página según el plan; un Start que compró «Turnos online» reserva como Pro. */
+/** Nivel de la página según el plan (igual que en el servidor). */
 export function useNivelReserva(plan: PlanId | undefined): { nivel: NivelReserva; porAdicional: boolean } {
-  const extra = storeModulosExtra.usar().activos.some((a) => a.id === "turnos-online");
-  const base = nivelReserva(plan);
-  return base === "start" && extra ? { nivel: "pro", porAdicional: true } : { nivel: base, porAdicional: false };
+  return { nivel: nivelReserva(plan), porAdicional: false };
 }
 
 /* Encendida por defecto: la clínica no tiene que hacer nada para empezar a recibir turnos. */

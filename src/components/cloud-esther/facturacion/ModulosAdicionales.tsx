@@ -401,7 +401,6 @@ export function ModulosAdicionales({ onToast }: { onToast: (m: string) => void }
 
       {haySwitch && <OdontogramaSwitch onToast={onToast} />}
 
-      <TurnosOnlineAdicional onToast={onToast} />
 
       {comprables.length > 0 && (
         <div className="card-grad p-4">

@@ -6,7 +6,6 @@ import { useEquipo } from "@/lib/cloud-esther/equipo-store";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import { pedirAClinica } from "@/lib/clinica/api";
 import { codigosParaWeb, configReserva, enlaceReserva, useNivelReserva, visibleEnReserva, type NivelReserva } from "@/lib/cloud-esther/reservas-online";
-import { TurnosOnlineAdicional } from "@/components/cloud-esther/facturacion/ModulosAdicionales";
 import { useClinicSettings } from "@/lib/cloud-esther/settings-store";
 import { PLANES_MARCA } from "@/lib/cloud-esther/marca";
 import { IconoWhatsApp } from "@/components/cloud-esther/IconoWhatsApp";
@@ -18,7 +17,7 @@ import { IconoWhatsApp } from "@/components/cloud-esther/IconoWhatsApp";
 const PLAN_TEXTO: Record<NivelReserva, { nombre: string; texto: string }> = {
   start: {
     nombre: "Start",
-    texto: "Tu página muestra la clínica, el equipo y un botón para escribirte por WhatsApp. Para que los pacientes reserven solos, sumá «Turnos online» acá abajo o pasá al plan Pro.",
+    texto: "Los pacientes eligen tratamiento, profesional, día y hora. El turno te llega «Pendiente» a la Agenda y vos lo confirmás.",
   },
   pro: {
     nombre: "Pro",
@@ -44,7 +43,7 @@ export function TurnosOnlinePanel({ onToast }: { onToast: (m: string) => void })
   const { miembros } = useEquipo();
   const ctx = useCloudEstherOpcional();
   const real = useClinicaReal();
-  const { nivel, porAdicional } = useNivelReserva(ctx?.plan);
+  const { nivel } = useNivelReserva(ctx?.plan);
   const ajustesClinica = useClinicSettings(ctx?.clinic ?? "demo");
   const puedeEditar = !real || real.rol === "admin";
   const c = configReserva(ajustes?.reservaOnline);
@@ -63,7 +62,7 @@ export function TurnosOnlinePanel({ onToast }: { onToast: (m: string) => void })
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-violet-600 to-fuchsia-600 p-4 text-white shadow-lg">
         <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-white/10 blur-xl" />
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-white/80">
-          <Globe className="size-3.5" /> Tu página de turnos · {porAdicional ? "Start + Turnos online" : `plan ${PLAN_TEXTO[nivel].nombre}`}
+          <Globe className="size-3.5" /> Tu página de turnos · incluida en tu plan {ctx?.plan === "inicial" ? "Start" : PLAN_TEXTO[nivel].nombre}
         </p>
         <p className="mt-1.5 text-sm leading-relaxed text-white/95">{PLAN_TEXTO[nivel].texto}</p>
         <p className="mt-3 truncate rounded-xl bg-white/15 px-3 py-2 font-mono text-[11px] ring-1 ring-white/25">{link}</p>
@@ -114,7 +113,6 @@ export function TurnosOnlinePanel({ onToast }: { onToast: (m: string) => void })
         puedeEditar={puedeEditar}
       />
 
-      {nivel === "start" && <TurnosOnlineAdicional onToast={onToast} compacto />}
 
       <ParaTuWeb slug={slug} color={ajustesClinica.marca?.color || "#7c3aed"} onToast={onToast} puedeEditar={puedeEditar} />
 

@@ -1,5 +1,5 @@
 import type { RolClinica } from "@/lib/clinica/api";
-import { claveTenant } from "@/lib/cloud-esther/tenant-store";
+import { claveTenant, crearStorePorEmpresa } from "@/lib/cloud-esther/tenant-store";
 import { clinicaActualId, leerSesionActual } from "@/lib/cloud-esther/auth-store";
 import { demoMandaCorreos, invitarAlEquipoDemo, type RolInvitadoDemo } from "@/lib/cloud-esther/demo-servidor";
 
@@ -92,25 +92,38 @@ type PersonaDemo = {
   rolPropio?: string | null;
 };
 
-const estado = (() => {
-  const personas: PersonaDemo[] = EQUIPO_DEMO.map((p, i) => ({
-    ...p,
-    estado: "activa",
-    ultimoIngreso: hace([15][i] ?? 60),
-    acceso: null,
-  }));
+/* El equipo del demo SE GUARDA (en el navegador y en el servidor del demo, como el resto):
+   las personas invitadas siguen en la lista aunque recargues o entres desde otro equipo. */
+type EstadoAccesos = { personas: PersonaDemo[]; porRol: Record<RolP, string[] | null>; rolesPropios: RolPropioDemo[] };
+const inicialAccesos = (): EstadoAccesos => ({
+  personas: EQUIPO_DEMO.map((p, i) => ({ ...p, estado: "activa", ultimoIngreso: hace([15][i] ?? 60), acceso: null })),
   // Sin permisos armados a mano: todos los roles arrancan con sus valores predeterminados
-  const porRol: Record<RolP, string[] | null> = {
-    odontologo: null,
-    secretaria: null,
-    asistente: null,
-  };
-  const rolesPropios: RolPropioDemo[] = [];
-  return { personas, porRol, limite: 15, rolesPropios };
-})();
+  porRol: { odontologo: null, secretaria: null, asistente: null },
+  rolesPropios: [],
+});
+const storeAccesos = crearStorePorEmpresa<EstadoAccesos>(inicialAccesos, { persistir: "equipo-accesos", vacio: inicialAccesos });
+let estado: EstadoAccesos & { limite: number } = { ...inicialAccesos(), limite: 15 };
+/** Trae lo guardado de la clínica de prueba actual (copia para trabajar) */
+const cargarAccesos = () => {
+  try {
+    const g = JSON.parse(JSON.stringify(storeAccesos.leer())) as Partial<EstadoAccesos>;
+    const base = inicialAccesos();
+    estado = {
+      personas: Array.isArray(g.personas) && g.personas.length ? g.personas : base.personas,
+      porRol: { ...base.porRol, ...(g.porRol ?? {}) },
+      rolesPropios: Array.isArray(g.rolesPropios) ? g.rolesPropios : [],
+      limite: 15,
+    };
+  } catch {
+    /* sin datos guardados: queda el equipo inicial */
+  }
+};
+const guardarAccesos = () =>
+  storeAccesos.poner({ personas: estado.personas, porRol: estado.porRol, rolesPropios: estado.rolesPropios });
 
 /** Personas del equipo del demo para la Comunicación interna (las que se suman en Equipo también). */
 export function personasDemoChat(): { id: string; nombre: string; rol: RolClinica }[] {
+  cargarAccesos();
   return visibles()
     .filter((p) => p.estado !== "desactivada")
     .map((p) => ({ id: p.id, nombre: p.nombre, rol: p.rol }));
@@ -206,6 +219,13 @@ class ErrorDemo extends Error {
 
 /** Responde como el servidor, pero con el equipo del demo (solo para el demo) */
 export async function pedidoDemo<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  cargarAccesos();
+  const res = await pedidoDemoInterno<T>(metodo, ruta, cuerpo);
+  if (metodo !== "GET") guardarAccesos();
+  return res;
+}
+
+async function pedidoDemoInterno<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   await new Promise((r) => setTimeout(r, 180)); // se siente como una pantalla real
   const [camino, query = ""] = ruta.split("?");
   const q = new URLSearchParams(query);

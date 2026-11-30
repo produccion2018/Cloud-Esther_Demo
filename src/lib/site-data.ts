@@ -73,7 +73,7 @@ export const plans: Plan[] = [
       "Avisos al celular aunque la app esté cerrada",
       "Descargá todos tus datos en Excel cuando quieras",
       "Verificación en dos pasos para cada persona del equipo",
-      "Turnos online como módulo adicional",
+      "Tu página pública de turnos, premium y con tu marca: tus pacientes reservan solos las 24 h",
     ],
   },
 
@@ -90,7 +90,6 @@ export const plans: Plan[] = [
     features: [
       "Cada usuario en 2 computadoras, 2 celulares y 1 tablet a la vez",
       "Todo lo del plan Start",
-      "Página de turnos online: tus pacientes reservan solos las 24 h",
       "Agenda avanzada: vista mensual, bloqueos y lista de espera",
       "Odontograma 2D completo: dentición temporal y mixta, historial y exportación",
       "Presupuestos que el paciente aprueba con su firma desde el celular",
@@ -186,7 +185,7 @@ export const comparison: { feature: string; values: string[] }[] = [
   { feature: "Agenda y turnos", values: ["Esencial", "Avanzada", "Completa", "Completa"] },
   { feature: "Recordatorios de turnos por WhatsApp", values: ["✓", "✓", "✓", "✓"] },
   { feature: "Feriados del país y días que cerrás", values: ["✓", "✓", "✓", "✓"] },
-  { feature: "Página de turnos online", values: ["Adicional", "✓", "✓", "✓"] },
+  { feature: "Página pública de turnos online (incluida en todos los planes)", values: ["✓", "✓", "✓", "✓"] },
   { feature: "Pacientes", values: ["✓", "✓", "✓", "✓"] },
   { feature: "Historia clínica", values: ["✓", "✓", "✓", "✓"] },
   { feature: "Odontograma 2D", values: ["Esencial", "Completo", "—", "—"] },
@@ -243,11 +242,6 @@ export type AdditionalModule = {
 };
 
 export const additionalModules: AdditionalModule[] = [
-  {
-    id: "turnos-online",
-    name: "Turnos online",
-    description: "Tu página para que los pacientes saquen turno solos, las 24 horas. Incluida desde Pro; Start la puede sumar.",
-  },
   {
     id: "automatizaciones-n8n",
     name: "Automatizaciones completas",
@@ -340,7 +334,7 @@ export const faqs = [
   },
   {
     q: "¿Mis pacientes pueden sacar turno solos?",
-    a: "Sí. Desde Pro tenés tu página de turnos online: el paciente elige el motivo, el profesional, el día y la hora, y el turno entra a tu agenda. Solo ofrece horarios libres de verdad (respeta horarios, ausencias, feriados y sedes).",
+    a: "Sí, en todos los planes y sin costo extra: tu clínica tiene su propia página pública de turnos, premium y lista para compartir. El paciente elige el motivo, el profesional, el día y la hora, y el turno entra a tu agenda. Solo ofrece horarios libres de verdad (respeta horarios, ausencias, feriados y sedes).",
   },
   {
     q: "¿Puedo llevarme mis datos?",

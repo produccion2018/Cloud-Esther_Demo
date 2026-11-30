@@ -61,7 +61,7 @@ export function useProfesionalesClinica(): string[] {
    Es ADDITIVO y seguro: nunca borra ni pisa a nadie, no duplica (match por
    email), y espera a que el equipo clínico cargue del servidor antes de tocar. */
 
-const DIAS: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const DIAS: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const horarioDefecto = (): ScheduleDay[] =>
   DIAS.map((day, i) => ({ day, active: i < 5, start: "09:00", end: "18:00" }));
 

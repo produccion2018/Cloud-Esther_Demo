@@ -113,13 +113,15 @@ export function libresLocales(o: {
   for (let i = 0; i <= config.diasAdelante; i++) {
     const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + i, 12);
     const fecha = isoLocal(d);
-    if (feriados.has(fecha)) continue;
+    const esFeriado = feriados.has(fecha);
     const minimo = desdeMin - i * 1440;
     if (minimo >= 1440) continue;
     const dia = DIAS[d.getDay()];
     const bloq = o.agenda.bloqueos.filter((b) => b.fecha === fecha).map((b) => [aMin(b.desde), aMin(b.hasta)] as const);
     const porHora = new Map<string, string>();
     for (const p of profs) {
+      // Feriado: solo quien trabaja los feriados (con su horario de ese día)
+      if (esFeriado && !p.trabajaFeriados) continue;
       const h = p.schedule.find((x) => x.day === dia && x.active);
       if (!h?.start || !h.end) continue;
       if (o.ausencias.some((a) => a.miembroId === p.id && a.desde <= fecha && fecha <= (a.hasta || a.desde))) continue;
@@ -217,7 +219,7 @@ export function proponerSesiones(o: {
     for (let i = 0; i < 60 && !hallado && prof; i++) {
       const d = new Date(y, mm - 1, dd + i, 12);
       const fecha = isoLocal(d);
-      if (feriados.has(fecha)) continue;
+      if (feriados.has(fecha) && !prof.trabajaFeriados) continue;
       const h = prof.schedule.find((x) => x.day === DIAS[d.getDay()] && x.active);
       if (!h?.start || !h.end) continue;
       if (o.ausencias.some((a) => a.miembroId === prof.id && a.desde <= fecha && fecha <= (a.hasta || a.desde))) continue;

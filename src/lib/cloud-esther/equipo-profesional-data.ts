@@ -2,7 +2,7 @@ export type TeamRole = "odontologo" | "asistente" | "secretaria" | "administrado
 export type MemberStatus = "activo" | "pendiente" | "inactivo";
 
 export interface ScheduleDay {
-  day: "Lunes" | "Martes" | "Miércoles" | "Jueves" | "Viernes" | "Sábado";
+  day: "Lunes" | "Martes" | "Miércoles" | "Jueves" | "Viernes" | "Sábado" | "Domingo";
   active: boolean;
   start: string;
   end: string;
@@ -46,6 +46,8 @@ export interface TeamMember {
       caja de sus sedes; el profesional solo se ofrece para turnos en sus sedes. */
   sedes?: string[];
   schedule: ScheduleDay[];
+  /** Trabaja los feriados con su horario de ese día de la semana (clínicas que abren todos los días) */
+  trabajaFeriados?: boolean;
   assistantOf?: string[];
   assistants?: string[];
   permissions: Permission[];
@@ -71,7 +73,7 @@ const fullWeek = (
   breakStart?: string,
   breakEnd?: string,
 ): ScheduleDay[] =>
-  (["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const).map((day, i) => ({
+  (["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] as const).map((day, i) => ({
     day,
     active: i < 5,
     start,

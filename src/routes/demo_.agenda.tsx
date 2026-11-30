@@ -2868,6 +2868,7 @@ function AgendaInner() {
         // Mirando una sede: solo los que atienden en esa sede
         if (filtros.sucursal && !trabajaEnSede(m, filtros.sucursal, SUCURSALES)) return false;
         if (sedesLimitadas && !sedesDeMiembro(m, SUCURSALES).some((x) => misSedes.includes(x))) return false;
+        if (feriadoDe(fecha) && !m.trabajaFeriados) return false;
         if (!m.schedule?.length) return true;
         const d = m.schedule.find((x) => x.day === dia);
         if (!d?.active) return false;
@@ -2880,8 +2881,9 @@ function AgendaInner() {
 
   /* Horarios libres del día visto (según filtros de odontólogo/gabinete si hay). */
   const horariosLibres = horariosDelDia(intervalo).filter((hora) => {
-    // Feriado o día cerrado: no se ofrecen horarios libres
-    if (feriadoDe(fechaVista)) return false;
+    // Feriado: solo hay horarios libres si alguien del equipo trabaja los feriados
+    if (feriadoDe(fechaVista) && !miembros.some((m) => m.trabajaFeriados && m.role === "odontologo" && m.status !== "inactivo"))
+      return false;
     // Si se está viendo la agenda de alguien que no está ese día, no hay horarios libres
     if (filtros.odontologo && ausenciaDe(filtros.odontologo, fechaVista)) return false;
     const h0 = aMinutos(hora);

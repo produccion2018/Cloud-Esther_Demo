@@ -408,7 +408,13 @@ const DIA_CORTO: Record<ScheduleDay["day"], string> = {
   Jueves: "Jue",
   Viernes: "Vie",
   Sábado: "Sáb",
+  Domingo: "Dom",
 };
+
+/** La semana completa (de lunes a domingo): los días que falten se muestran como «no trabaja». */
+const SEMANA: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const semanaCompleta = (schedule: ScheduleDay[]): ScheduleDay[] =>
+  SEMANA.map((day) => schedule.find((d) => d.day === day) ?? { day, active: false, start: "09:00", end: "18:00" });
 
 const ROL_CORTO: Record<string, string> = {
   odontologo: "Odontólogo/a",
@@ -447,7 +453,7 @@ const horasTexto = (min: number) => {
 
 /* Convierte a una persona de «Accesos del equipo» en integrante clínico, con un horario
    por defecto editable. Así, quien se cargó en Accesos también aparece en Agendas. */
-const DIAS_SEMANA: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const DIAS_SEMANA: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const horarioPorDefecto = (): ScheduleDay[] =>
   DIAS_SEMANA.map((day, i) => ({ day, active: i < 5, start: "09:00", end: "18:00" }));
 const ROL_ACCESO_A_CLINICO: Record<RolClinica, TeamRole> = {
@@ -510,7 +516,7 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
     if (!miembro) return;
     actualizarMiembro(miembro.id, (m) => ({
       ...m,
-      schedule: m.schedule.map((d) => (d.day === dia ? { ...d, ...cambios } : d)),
+      schedule: semanaCompleta(m.schedule).map((d) => (d.day === dia ? { ...d, ...cambios } : d)),
     }));
   };
 
@@ -519,7 +525,7 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
     if (!miembro) return;
     actualizarMiembro(miembro.id, (m) => ({
       ...m,
-      schedule: m.schedule.map((d) => {
+      schedule: semanaCompleta(m.schedule).map((d) => {
         if (d.day !== dia) return d;
         const { breakStart: _a, breakEnd: _b, ...resto } = d;
         return resto;
@@ -593,8 +599,8 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
             </span>
           </div>
 
-          <ArmarSemana miembro={miembro} onAplicar={(schedule) => {
-            actualizarMiembro(miembro.id, (m) => ({ ...m, schedule }));
+          <ArmarSemana miembro={miembro} onAplicar={(schedule, trabajaFeriados) => {
+            actualizarMiembro(miembro.id, (m) => ({ ...m, schedule, trabajaFeriados }));
             onToast(`Listo: horario de ${nombre(miembro)} guardado`);
           }} />
 
@@ -607,7 +613,7 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
                 Todavía no tiene días cargados: usá «Armá su semana» de arriba.
               </p>
             )}
-            {miembro.schedule.map((d) => {
+            {semanaCompleta(miembro.schedule).map((d) => {
               const problema = problemaDelDia(d);
               const conAlmuerzo = !!(d.breakStart || d.breakEnd);
               return (
@@ -705,6 +711,30 @@ function Agendas({ onToast }: { onToast: (m: string) => void }) {
                 </div>
               );
             })}
+          </div>
+
+          {/* Feriados: hay clínicas que abren todos los días */}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-rose-200/70 bg-rose-50/40 p-3 text-xs">
+            <label className="flex w-[118px] shrink-0 cursor-pointer items-center gap-2.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!miembro.trabajaFeriados}
+                aria-label={`Feriados: ${miembro.trabajaFeriados ? "trabaja" : "no trabaja"}`}
+                onClick={() => actualizarMiembro(miembro.id, (m) => ({ ...m, trabajaFeriados: !m.trabajaFeriados }))}
+                className={`relative h-5 w-9 shrink-0 rounded-full transition ${miembro.trabajaFeriados ? "bg-primary" : "bg-muted-foreground/30"}`}
+              >
+                <span
+                  className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${miembro.trabajaFeriados ? "left-[18px]" : "left-0.5"}`}
+                />
+              </button>
+              <span className="text-sm font-semibold">Feriados</span>
+            </label>
+            <span className="text-muted-foreground">
+              {miembro.trabajaFeriados
+                ? `Trabaja los feriados, con su horario de ese día (si un feriado cae lunes, atiende como un lunes).`
+                : `No trabaja los feriados: esos días no se dan turnos con ${miembro.firstName}.`}
+            </span>
           </div>
 
           <SedesDelMiembro miembro={miembro} onToast={onToast} />
@@ -816,10 +846,16 @@ function BarraDelDia({ d }: { d: ScheduleDay }) {
   );
 }
 
-const TODOS_LOS_DIAS: ScheduleDay["day"][] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const TODOS_LOS_DIAS = SEMANA;
 
 /** Paso 2: armar toda la semana de una vez (días + horario + almuerzo) */
-function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (s: ScheduleDay[]) => void }) {
+function ArmarSemana({
+  miembro,
+  onAplicar,
+}: {
+  miembro: TeamMember;
+  onAplicar: (s: ScheduleDay[], trabajaFeriados: boolean) => void;
+}) {
   const base = miembro.schedule.find((d) => d.active) ?? { start: "09:00", end: "18:00" };
   const [dias, setDias] = useState<Set<ScheduleDay["day"]>>(
     () => new Set(miembro.schedule.filter((d) => d.active).map((d) => d.day)),
@@ -830,6 +866,7 @@ function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (
   const [almuerza, setAlmuerza] = useState(tieneAlm);
   const [almDe, setAlmDe] = useState(("breakStart" in base && base.breakStart) || "13:00");
   const [almA, setAlmA] = useState(("breakEnd" in base && base.breakEnd) || "14:00");
+  const [feriados, setFeriados] = useState(!!miembro.trabajaFeriados);
   // Al cambiar de persona, arranca con lo de esa persona
   useEffect(() => {
     const b = miembro.schedule.find((d) => d.active);
@@ -839,6 +876,7 @@ function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (
     setAlmuerza(!!b?.breakStart);
     setAlmDe(b?.breakStart || "13:00");
     setAlmA(b?.breakEnd || "14:00");
+    setFeriados(!!miembro.trabajaFeriados);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [miembro.id]);
 
@@ -859,6 +897,7 @@ function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (
           ? { day, active: true, start: entra, end: sale, ...(almuerza ? { breakStart: almDe, breakEnd: almA } : {}) }
           : { day, active: false, start: entra, end: sale },
       ),
+      feriados,
     );
   };
 
@@ -926,11 +965,30 @@ function ArmarSemana({ miembro, onAplicar }: { miembro: TeamMember; onAplicar: (
           )}
         </span>
       </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="font-semibold text-foreground">¿Trabaja los feriados?</span>
+        {[
+          { v: false, t: "No" },
+          { v: true, t: "Sí, con su horario de ese día" },
+        ].map((o) => (
+          <button
+            key={String(o.v)}
+            type="button"
+            aria-pressed={feriados === o.v}
+            onClick={() => setFeriados(o.v)}
+            className={`rounded-full px-2.5 py-1 font-semibold transition-colors ${
+              feriados === o.v ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground ring-1 ring-border"
+            }`}
+          >
+            {o.t}
+          </button>
+        ))}
+      </div>
       {!problema && <BarraDelDia d={prueba} />}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs ${problema ? "font-medium text-rose-700" : "text-muted-foreground"}`}>
           {problema ??
-            `Se aplica a ${[...dias].length === 6 ? "toda la semana" : TODOS_LOS_DIAS.filter((d) => dias.has(d)).join(", ")}.`}
+            `Se aplica a ${dias.size === 7 ? "toda la semana, de lunes a domingo" : TODOS_LOS_DIAS.filter((d) => dias.has(d)).join(", ")}${feriados ? ", y también los feriados" : ""}.`}
         </p>
         <button type="button" onClick={aplicar} disabled={!!problema} className="btn-ce disabled:opacity-50">
           <Check /> Guardar horario
@@ -982,8 +1040,8 @@ function HorariosDeTodos({ miembros }: { miembros: TeamMember[] }) {
                   {activos.length ? `${horasTexto(tot)} / semana` : "Sin días cargados"}
                 </span>
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                {m.schedule.map((d) => (
+              <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+                {semanaCompleta(m.schedule).map((d) => (
                   <div key={d.day} className={`rounded-lg px-2 py-1.5 text-center ${d.active ? "bg-primary/[0.06]" : "bg-muted/40"}`}>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{DIA_CORTO[d.day]}</p>
                     {d.active ? (

@@ -184,6 +184,30 @@ async function http<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<
   return (r.status === 204 ? undefined : await r.json()) as T;
 }
 
+/**
+ * Sube un documento del personal DIRECTO a Cloudinary (carpeta del panel) y devuelve su dirección.
+ * Nunca se guarda el archivo en la base de datos: solo la dirección. Si Cloudinary no está listo, avisa
+ * y no guarda nada.
+ */
+export async function subirDocumentoPanel(archivo: File): Promise<string> {
+  if (!CON_BACKEND) throw new ErrorApi("Para guardar archivos el panel tiene que estar conectado al servidor.");
+  if (archivo.size > 20 * 1024 * 1024) throw new ErrorApi("El archivo pesa más de 20 MB.");
+  const f = await http<{ cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string }>(
+    "POST",
+    "/admin/empresa/archivos/firma",
+  );
+  const fd = new FormData();
+  fd.append("file", archivo, archivo.name);
+  fd.append("api_key", f.apiKey);
+  fd.append("timestamp", String(f.timestamp));
+  fd.append("signature", f.signature);
+  fd.append("folder", f.folder);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${f.cloudName}/auto/upload`, { method: "POST", body: fd });
+  const j = r.ok ? ((await r.json()) as { secure_url?: string }) : {};
+  if (!j.secure_url) throw new ErrorApi("No se pudo subir el archivo a la nube. Probá de nuevo.");
+  return j.secure_url;
+}
+
 /* ───────────── Base local (modo sin backend) ───────────── */
 
 /** Mismos valores por defecto que usa el SaaS si no hay configuración. */

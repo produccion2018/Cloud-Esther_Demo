@@ -58,8 +58,10 @@ export type DocumentoInterno = {
   empleadoId: string | null;
   fecha: string;
   vence: string | null;
-  /** El archivo se sube al backend; acá solo se guarda el nombre. */
+  /** Nombre del archivo */
   archivo: string;
+  /** Dirección del archivo en Cloudinary (el archivo nunca se guarda en la base de datos) */
+  archivoUrl?: string | null;
 };
 
 /* ───────────── Nómina y pagos ───────────── */

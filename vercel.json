@@ -29,8 +29,8 @@
       "source": "/((?!turnos/|formulario).*)",
       "headers": [
         {
-          "key": "X-Frame-Options",
-          "value": "SAMEORIGIN"
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://porfolio-mauro-pinto.vercel.app https://*-produccion2018s-projects.vercel.app"
         }
       ]
     },

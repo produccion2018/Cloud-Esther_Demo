@@ -368,6 +368,43 @@ export async function entrarComoInvitadoDemo(token: string): Promise<EntradaInvi
   }
 }
 
+/** Portal del equipo (/equipo) desde cualquier dispositivo: correo + código del integrante.
+ *  Entra a la misma clínica de prueba con su rol (igual que con el enlace del correo). */
+export async function entrarPortalEquipoServidor(
+  email: string,
+  codigo: string,
+): Promise<(EntradaInvitado & { ok: true; miembroId: string }) | { ok: false; error: string }> {
+  if (!API_URL) return { ok: false, error: "Ese correo no pertenece al equipo de esta clínica." };
+  try {
+    const r = await pedir("POST", "/demo/equipo/portal/entrar", { email, codigo });
+    if (!r.ok) return { ok: false, error: await textoError(r) };
+    const res = (await r.json()) as {
+      token: string;
+      miembroId: string;
+      demo: EstadoDemoServidor;
+      invitado: { nombre: string; email: string; rol: RolInvitadoDemo; clinicaId: string };
+    };
+    guardar({ email: res.invitado.email, token: res.token, invitado: { rol: res.invitado.rol, clinicaId: res.invitado.clinicaId } });
+    ponerEstado(res.demo);
+    return { ok: true, estado: res.demo, invitado: res.invitado, miembroId: res.miembroId };
+  } catch {
+    return { ok: false, error: "No pudimos conectarnos. Probá de nuevo en unos segundos." };
+  }
+}
+
+/** «Recibir el código» del Portal del equipo desde un dispositivo nuevo: le llega a su correo. */
+export async function pedirCodigoPortalServidor(email: string): Promise<{ llegaA: string }> {
+  if (!API_URL) throw new ErrorDatosDemo("Ese correo no pertenece al equipo de esta clínica.", 404);
+  let r: Response;
+  try {
+    r = await pedir("POST", "/demo/equipo/portal/codigo", { email });
+  } catch {
+    throw new ErrorDatosDemo("No pudimos conectarnos. Probá de nuevo en unos segundos.", 0);
+  }
+  if (!r.ok) throw new ErrorDatosDemo(await textoError(r), r.status);
+  return (await r.json()) as { llegaA: string };
+}
+
 /** Demo: invitar al equipo DE VERDAD (le llega el correo con su acceso). */
 export async function invitarAlEquipoDemo(datos: {
   email: string;

@@ -1,5 +1,11 @@
 import { telefonoInternacional } from "@/lib/clinica/whatsapp";
-import { demoMandaCorreos, mandarPruebaDemo } from "@/lib/cloud-esther/demo-servidor";
+import {
+  DEMO_EN_SERVIDOR,
+  demoMandaCorreos,
+  entrarPortalEquipoServidor,
+  mandarPruebaDemo,
+  pedirCodigoPortalServidor,
+} from "@/lib/cloud-esther/demo-servidor";
 import { useEffect, useRef, useState } from "react";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import type { FormEvent, ReactNode } from "react";
@@ -57,7 +63,7 @@ import {
 import { useNotificaciones } from "@/components/cloud-esther/useNotificaciones";
 import { CloudEstherProvider, MODULES, availableIn, usa3D, useCloudEsther } from "@/lib/cloud-esther/data";
 import { storeModulosExtra } from "@/lib/cloud-esther/modulos-extra-store";
-import { useSesion } from "@/lib/cloud-esther/auth-store";
+import { entrarInvitadoDemo, useSesion } from "@/lib/cloud-esther/auth-store";
 import { useEquipo } from "@/lib/cloud-esther/equipo-store";
 import type { TeamMember, TeamRole } from "@/lib/cloud-esther/equipo-profesional-data";
 import { usePacientes, type Paciente } from "@/lib/cloud-esther/pacientes";
@@ -566,6 +572,8 @@ function GateEquipo() {
   );
 }
 
+let entrandoPortal: string | null = null;
+
 function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
   const { clinica } = useSesion();
   const { miembros } = useEquipo();
@@ -574,11 +582,42 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
 
+  // Entró desde otro dispositivo (por el servidor): se espera a que lleguen los datos de su clínica
+  // (queda fuera del componente: al cambiar de clínica la pantalla se vuelve a armar)
+  const [entrandoId, setEntrandoIdLocal] = useState<string | null>(() => entrandoPortal);
+  const setEntrandoId = (id: string | null) => {
+    entrandoPortal = id;
+    setEntrandoIdLocal(id);
+  };
+  const [enviando, setEnviando] = useState(false);
+
   const buscar = () => miembros.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
+
+  const ingresar = (m: TeamMember, a: ReturnType<typeof asegurarAcceso>) => {
+    setEquipoPortal("accesos", (prev) => ({
+      ...prev,
+      [m.id]: {
+        ...a,
+        ultimoIngreso: new Date().toISOString(),
+        ingresos: a.ingresos + 1,
+      },
+    }));
+    registrarEventoEquipo(m.id, "Ingreso", "Entró al portal del equipo");
+    onIngresar(m.id);
+  };
+
+  useEffect(() => {
+    if (!entrandoId) return;
+    const m = miembros.find((x) => x.id === entrandoId);
+    if (!m) return;
+    setEntrandoId(null);
+    ingresar(m, storeEquipoPortal.leer().accesos[m.id] ?? asegurarAcceso(m.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entrandoId, miembros]);
 
   const validar = () => {
     const m = buscar();
-    if (!m) return { error: "Ese correo no pertenece al equipo de esta clínica." };
+    if (!m) return { error: "Ese correo no pertenece al equipo de esta clínica.", noEsta: true };
     if (m.status === "pendiente")
       return { error: "Tu invitación todavía no fue aceptada. Pedile a la clínica que la active." };
     if (m.status !== "activo")
@@ -633,18 +672,27 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
               e.preventDefault();
               setError("");
               const r = validar();
+              // En otro dispositivo (celular del profesional): se busca su clínica en el servidor
+              if ("noEsta" in r && DEMO_EN_SERVIDOR) {
+                if (enviando) return;
+                setEnviando(true);
+                void entrarPortalEquipoServidor(email.trim().toLowerCase(), codigo.trim()).then((x) => {
+                  setEnviando(false);
+                  if (!x.ok) return setError(x.error);
+                  entrarInvitadoDemo({
+                    email: x.invitado.email,
+                    nombre: x.invitado.nombre,
+                    clinica: x.estado.clinica,
+                    clinicaId: x.invitado.clinicaId,
+                  });
+                  setAviso("Entrando a tu clínica…");
+                  setEntrandoId(x.miembroId);
+                });
+                return;
+              }
               if ("error" in r) return setError(r.error ?? "");
               if (codigo.trim() !== r.a.codigo) return setError("El código no es correcto.");
-              setEquipoPortal("accesos", (prev) => ({
-                ...prev,
-                [r.m.id]: {
-                  ...r.a,
-                  ultimoIngreso: new Date().toISOString(),
-                  ingresos: r.a.ingresos + 1,
-                },
-              }));
-              registrarEventoEquipo(r.m.id, "Ingreso", "Entró al portal del equipo");
-              onIngresar(r.m.id);
+              ingresar(r.m, r.a);
             }}
           >
             <Field label="Correo de trabajo">
@@ -671,6 +719,15 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
                 setError("");
                 setAviso("");
                 const r = validar();
+                if ("noEsta" in r && DEMO_EN_SERVIDOR) {
+                  if (enviando) return;
+                  setEnviando(true);
+                  void pedirCodigoPortalServidor(email.trim().toLowerCase())
+                    .then((x) => setAviso(`Listo: te mandamos el código por correo${x.llegaA ? ` (en esta prueba llega a ${x.llegaA})` : ""}.`))
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "No pudimos mandar el código."))
+                    .finally(() => setEnviando(false));
+                  return;
+                }
                 if ("error" in r) return setError(r.error ?? "");
                 if (!demoMandaCorreos()) {
                   setAviso(`Tu código de acceso es ${r.a.codigo}. Guardalo: lo vas a usar cada vez que entres.`);
@@ -698,9 +755,9 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
                 {error}
               </p>
             )}
-            <button type="submit" className={`${BTN_PRIMARIO} w-full`}>
+            <button type="submit" disabled={enviando || !!entrandoId} className={`${BTN_PRIMARIO} w-full disabled:opacity-60`}>
               <KeyRound className="size-4" />
-              Ingresar
+              {enviando || entrandoId ? "Entrando…" : "Ingresar"}
             </button>
           </form>
           <p className="mt-6 rounded-xl border border-dashed border-primary/20 p-3 text-[11px] text-muted-foreground">

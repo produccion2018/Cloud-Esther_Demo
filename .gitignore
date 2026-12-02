@@ -33,3 +33,7 @@ dist-ssr
 
 # Vercel (salida del build)
 .vercel
+
+# Pruebas de pantalla (Playwright)
+/test-results/
+/playwright-report/

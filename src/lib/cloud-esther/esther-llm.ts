@@ -28,10 +28,10 @@ const preguntarIAVercel = createServerFn({ method: "POST" })
     // Proveedor flexible (todos usan la misma API estilo OpenAI):
     //  - OpenAI (pago):   OPENAI_API_KEY   (sin más, usa gpt-4o-mini)
     //  - Gratuito (Groq / Gemini u otro): ESTHER_IA_KEY + ESTHER_IA_URL + ESTHER_IA_MODEL
-    const key = process.env.OPENAI_API_KEY ?? process.env.ESTHER_IA_KEY;
+    const key = process.env["OPENAI_API_KEY"] ?? process.env["ESTHER_IA_KEY"];
     if (!key) return null; // sin clave: la pantalla usa el motor interno
-    const url = process.env.ESTHER_IA_URL ?? "https://api.openai.com/v1/chat/completions";
-    const model = process.env.ESTHER_IA_MODEL ?? "gpt-4o-mini";
+    const url = process.env["ESTHER_IA_URL"] ?? "https://api.openai.com/v1/chat/completions";
+    const model = process.env["ESTHER_IA_MODEL"] ?? "gpt-4o-mini";
 
     try {
       const ctrl = new AbortController();

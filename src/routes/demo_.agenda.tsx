@@ -242,7 +242,7 @@ const CATEGORIA_META: Record<string, { icon: LucideIcon; bar: string; chip: stri
   },
 };
 
-const CATEGORIA_DEFAULT = CATEGORIA_META["Otro"];
+const CATEGORIA_DEFAULT = CATEGORIA_META["Otro"]!;
 
 /* ───────────── Utilidades ───────────── */
 
@@ -268,7 +268,7 @@ function formatearFecha(iso: string) {
 }
 
 function parseISO(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
+  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
   return new Date(year, month - 1, day);
 }
 
@@ -690,7 +690,7 @@ function CitaForm({
   const [veces, setVeces] = useState("6");
   const [duracion, setDuracion] = useState(String(inicial?.duracion ?? prefill?.duracion ?? duracionHabitual));
   const [paciente, setPaciente] = useState(inicial?.paciente ?? prefill?.paciente ?? "");
-  const [sucursal, setSucursal] = useState(inicial?.sucursal ?? prefill?.sucursal ?? misSedes[0] ?? SUCURSALES[0]);
+  const [sucursal, setSucursal] = useState((inicial?.sucursal ?? prefill?.sucursal ?? misSedes[0] ?? SUCURSALES[0])!);
   const odontologos = todosOdontologos.filter((n) => {
     const m = delEquipo.find((x) => `${x.firstName} ${x.lastName}`.trim() === n);
     return !m || trabajaEnSede(m, sucursal, SUCURSALES) || n === inicial?.odontologo;
@@ -698,9 +698,9 @@ function CitaForm({
   const [odontologo, setOdontologo] = useState(
     inicial?.odontologo ?? prefill?.odontologo ?? odontologos[0] ?? "",
   );
-  const [gabinete, setGabinete] = useState(inicial?.gabinete ?? GABINETES[0]);
+  const [gabinete, setGabinete] = useState((inicial?.gabinete ?? GABINETES[0])!);
   const [tratamiento, setTratamiento] = useState(
-    inicial?.tratamiento ?? prefill?.tratamiento ?? TRATAMIENTOS[0],
+    (inicial?.tratamiento ?? prefill?.tratamiento ?? TRATAMIENTOS[0])!,
   );
   const [fecha, setFecha] = useState(inicial?.fecha ?? prefill?.fecha ?? "");
   const [hora, setHora] = useState(inicial?.hora ?? prefill?.hora ?? "");
@@ -1035,10 +1035,10 @@ function EsperaForm({
   onCancel: () => void;
 }) {
   const [nombre, setNombre] = useState("");
-  const [motivo, setMotivo] = useState(TRATAMIENTOS[0]);
+  const [motivo, setMotivo] = useState((TRATAMIENTOS[0])!);
   const [franja, setFranja] = useState("Cualquiera");
   const { sedes: misSedesEspera } = useMisSedes(SUCURSALES);
-  const [sucursal, setSucursal] = useState(misSedesEspera[0] ?? SUCURSALES[0]);
+  const [sucursal, setSucursal] = useState((misSedesEspera[0] ?? SUCURSALES[0])!);
   const [odontologo, setOdontologo] = useState("Cualquiera");
   const [prioridad, setPrioridad] = useState("Normal");
   const [dias, setDias] = useState<number[]>([]);
@@ -1153,7 +1153,7 @@ function TareaForm({
   onSubmit: (t: NuevaTarea) => void;
   onCancel: () => void;
 }) {
-  const [categoria, setCategoria] = useState(CATEGORIAS_TAREA[0]);
+  const [categoria, setCategoria] = useState((CATEGORIAS_TAREA[0])!);
   const [responsable, setResponsable] = useState("");
   const [paciente, setPaciente] = useState("");
   const [texto, setTexto] = useState("");
@@ -1640,7 +1640,7 @@ function PeriodNavigator({
     vista === "dia"
       ? `${nombreDiaLargo(fecha)} ${parseISO(fecha).getDate()}`
       : vista === "semana"
-        ? `${formatearFecha(obtenerSemana(fecha)[0])} — ${formatearFecha(obtenerSemana(fecha)[6])}`
+        ? `${formatearFecha(obtenerSemana(fecha)[0]!)} — ${formatearFecha(obtenerSemana(fecha)[6]!)}`
         : vista === "mes"
           ? nombreMes(fecha)
           : "Todos los turnos";

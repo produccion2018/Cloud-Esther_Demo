@@ -2193,7 +2193,7 @@ type PropsSeccion = {
   datos: Registros;
   cambiar: Cambiar;
   onToast: (msg: string) => void;
-  contexto?: ContextoPaciente;
+  contexto?: ContextoPaciente | undefined;
   onSeccion?: (s: SeccionRegistros) => void;
 };
 
@@ -2297,7 +2297,7 @@ function NotaClinicaForm({
   onSubmit,
   onCancel,
 }: {
-  initial?: NotaClinica;
+  initial?: NotaClinica | undefined;
   tratamientos: TratamientoPaciente[];
   estudios: EstudioPaciente[];
   fotografias: FotografiaClinica[];
@@ -3415,7 +3415,12 @@ function DatoAntecedente({ titulo, children }: { titulo: string; children: React
   );
 }
 
-type FirmanteDoc = { nombre: string; matricula?: string; firmaUrl?: string; selloUrl?: string };
+type FirmanteDoc = {
+  nombre: string;
+  matricula?: string | undefined;
+  firmaUrl?: string | undefined;
+  selloUrl?: string | undefined;
+};
 
 /* Historia clínica completa lista para imprimir o guardar como PDF. */
 function imprimirHistoria(datos: Registros, paciente: string, firmante?: FirmanteDoc) {
@@ -5124,7 +5129,7 @@ function DocumentoForm({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
-  const [tipo, setTipo] = useState(TIPOS_DOCUMENTO[0]);
+  const [tipo, setTipo] = useState(TIPOS_DOCUMENTO[0]!);
   const [titulo, setTitulo] = useState("");
   const [fecha, setFecha] = useState(hoyISO());
   const [notas, setNotas] = useState("");
@@ -5518,7 +5523,7 @@ function RecetaForm({
           cantidad: String(m.cantidad || 1),
           posologia: m.posologia,
         }))
-      : [{ nombre: "", presentacion: "", via: VIAS_ADMINISTRACION[0], cantidad: "1", posologia: "" }],
+      : [{ nombre: "", presentacion: "", via: VIAS_ADMINISTRACION[0]!, cantidad: "1", posologia: "" }],
   );
   const [error, setError] = useState("");
 
@@ -5853,7 +5858,7 @@ function RecetaForm({
               {
                 nombre: "",
                 presentacion: "",
-                via: VIAS_ADMINISTRACION[0],
+                via: VIAS_ADMINISTRACION[0]!,
                 cantidad: "1",
                 posologia: "",
               },
@@ -5912,7 +5917,7 @@ function RecetaDocumento({
   contexto,
 }: {
   receta: RecetaPaciente;
-  contexto?: ContextoPaciente;
+  contexto?: ContextoPaciente | undefined;
 }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-white p-6 text-[13px] text-neutral-900 shadow-sm">
@@ -6186,7 +6191,7 @@ function RecetaVisor({
   onWhatsApp,
 }: {
   receta: RecetaPaciente;
-  contexto?: ContextoPaciente;
+  contexto?: ContextoPaciente | undefined;
   onClose: () => void;
   onImprimir: () => void;
   onEnviar: () => void;
@@ -7505,8 +7510,9 @@ function CompararTab({ estudios }: { estudios: EstudioPaciente[] }) {
     );
   }
 
-  const inicial = ordenados.find((s) => s.id === inicialId) ?? ordenados[0];
-  const actual = ordenados.find((s) => s.id === actualId) ?? ordenados[ordenados.length - 1];
+  // (arriba ya se cortó si hay menos de 2 estudios)
+  const inicial = (ordenados.find((s) => s.id === inicialId) ?? ordenados[0])!;
+  const actual = (ordenados.find((s) => s.id === actualId) ?? ordenados[ordenados.length - 1])!;
   const opciones = ordenados.map((s) => ({
     id: s.id,
     label: `${s.tipo} · ${formatearFecha(s.fecha)}`,
@@ -7581,7 +7587,7 @@ function AnotacionesTab({
   onVer: (id: number) => void;
 }) {
   const [estudioId, setEstudioId] = useState<number | null>(null);
-  const [tipoMedicion, setTipoMedicion] = useState(TIPOS_MEDICION[0]);
+  const [tipoMedicion, setTipoMedicion] = useState(TIPOS_MEDICION[0]!);
   const [valor, setValor] = useState("");
   const [observacion, setObservacion] = useState("");
   const [profesional, setProfesional] = useState("");
@@ -7596,7 +7602,8 @@ function AnotacionesTab({
     );
   }
 
-  const estudio = datos.estudios.find((s) => s.id === estudioId) ?? datos.estudios[0];
+  // (arriba ya se cortó si no hay estudios)
+  const estudio = (datos.estudios.find((s) => s.id === estudioId) ?? datos.estudios[0])!;
   const lista = [...datos.anotaciones].sort((a, b) =>
     `${b.fecha}${b.id}`.localeCompare(`${a.fecha}${a.id}`),
   );
@@ -8148,7 +8155,7 @@ function FotografiaForm({
   const [archivo, setArchivo] = useState<File | null>(null);
   const [fecha, setFecha] = useState(hoyISO());
   const [profesional, setProfesional] = useState("");
-  const [tipo, setTipo] = useState(TIPOS_FOTOGRAFIA[0]);
+  const [tipo, setTipo] = useState(TIPOS_FOTOGRAFIA[0]!);
   const [observacion, setObservacion] = useState("");
   const [tratamientoId, setTratamientoId] = useState<number | null>(null);
   const [pieza, setPieza] = useState("");
@@ -8257,9 +8264,9 @@ function CompararFotografias({ fotografias }: { fotografias: FotografiaClinica[]
   const [despuesId, setDespuesId] = useState<number | null>(null);
   const [modo, setModo] = useState<"lado" | "slider">("lado");
   const [posicion, setPosicion] = useState(50);
-  const antes = fotografias.find((f) => f.id === antesId) ?? fotografias[0];
-  const despues =
-    fotografias.find((f) => f.id === despuesId) ?? fotografias[fotografias.length - 1];
+  const antes = (fotografias.find((f) => f.id === antesId) ?? fotografias[0])!;
+  const despues = (fotografias.find((f) => f.id === despuesId) ??
+    fotografias[fotografias.length - 1])!;
   if (fotografias.length < 2)
     return (
       <EstadoVacio
@@ -8352,7 +8359,7 @@ function SimulacionForm({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [fotografiaId, setFotografiaId] = useState(fotografias[0]?.id ?? 0);
-  const [tipo, setTipo] = useState(TIPOS_SIMULACION[0]);
+  const [tipo, setTipo] = useState(TIPOS_SIMULACION[0]!);
   const [profesional, setProfesional] = useState("");
   const [tratamientoId, setTratamientoId] = useState<number | null>(null);
   const [observacion, setObservacion] = useState("");
@@ -10424,7 +10431,7 @@ function MovimientoForm({
   const [tipo, setTipo] = useState<TipoMovimiento>("Cargo");
   const [fecha, setFecha] = useState(hoyISO());
   const [concepto, setConcepto] = useState("");
-  const [medio, setMedio] = useState(MEDIOS_PAGO[0]);
+  const [medio, setMedio] = useState(MEDIOS_PAGO[0]!);
   const [monto, setMonto] = useState("");
   const [notas, setNotas] = useState("");
 
@@ -12673,7 +12680,7 @@ function ResumenPaciente({
   onSeccion,
 }: {
   datos: Registros;
-  contexto?: ContextoPaciente;
+  contexto?: ContextoPaciente | undefined;
   onSeccion: (s: SeccionRegistros) => void;
 }) {
   if (!contexto?.paciente) return null;
@@ -12786,7 +12793,7 @@ export function SeccionPaciente({
   datos: Registros;
   cambiar: Cambiar;
   onToast: (msg: string) => void;
-  contexto?: ContextoPaciente;
+  contexto?: ContextoPaciente | undefined;
 }) {
   const [seccionActiva, setSeccionActiva] = useState<SeccionRegistros>(seccion);
   useEffect(() => setSeccionActiva(seccion), [seccion]);

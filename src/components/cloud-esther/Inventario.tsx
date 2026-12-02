@@ -644,7 +644,7 @@ export function Inventario() {
                     { icon: "from-sky-400 to-blue-600", val: "text-sky-600", orb: "from-sky-400/20 to-blue-500/10" },
                     { icon: "from-emerald-400 to-teal-600", val: "text-emerald-600", orb: "from-emerald-400/20 to-teal-500/10" },
                   ];
-                  const t = tonos[idx % 4];
+                  const t = tonos[idx % 4]!;
                   return (
                   <div
                     key={c.l}

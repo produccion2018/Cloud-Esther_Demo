@@ -2221,6 +2221,7 @@ function NuevoComunicado({ abierto, onCerrar, res, onListo }: { abierto: boolean
     } finally {
       setEnviando(false);
     }
+    return undefined;
   };
   return (
     <Dialog open={abierto} onOpenChange={(o) => !o && onCerrar()}>
@@ -2333,6 +2334,7 @@ function EditarCanal({
     } finally {
       setGuardando(false);
     }
+    return undefined;
   };
   const archivar = async () => {
     if (!canal || !window.confirm(`¿Archivar «${canal.nombre}»? Deja de verse en la lista (los mensajes no se borran).`)) return;

@@ -132,8 +132,8 @@ function primerNombre(nombreCompleto: string) {
 function iniciales(nombreCompleto: string) {
   const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) return "?";
-  const primera = partes[0][0] ?? "";
-  const segunda = partes.length > 1 ? (partes[1][0] ?? "") : "";
+  const primera = partes[0]?.[0] ?? "";
+  const segunda = partes.length > 1 ? (partes[1]?.[0] ?? "") : "";
   return (primera + segunda).toUpperCase();
 }
 
@@ -314,10 +314,10 @@ function NuevaCitaForm({
   odontologos: string[];
 }) {
   const [paciente, setPaciente] = useState("");
-  const [sucursal, setSucursal] = useState(SUCURSALES[0]);
+  const [sucursal, setSucursal] = useState((SUCURSALES[0])!);
   const [odontologo, setOdontologo] = useState(odontologos[0] ?? "");
-  const [gabinete, setGabinete] = useState(GABINETES[0]);
-  const [tratamiento, setTratamiento] = useState(TRATAMIENTOS[0]);
+  const [gabinete, setGabinete] = useState((GABINETES[0])!);
+  const [tratamiento, setTratamiento] = useState((TRATAMIENTOS[0])!);
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
   const [notas, setNotas] = useState("");
@@ -421,8 +421,8 @@ function NuevoPacienteForm({
   const [genero, setGenero] = useState("");
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [sucursal, setSucursal] = useState(SUCURSALES[0]);
-  const [obraSocial, setObraSocial] = useState(OBRAS_SOCIALES[0]);
+  const [sucursal, setSucursal] = useState((SUCURSALES[0])!);
+  const [obraSocial, setObraSocial] = useState((OBRAS_SOCIALES[0])!);
   const obrasCatalogo = useNombresCobertura(OBRAS_SOCIALES);
   const [afiliado, setAfiliado] = useState("");
   const [direccion, setDireccion] = useState("");

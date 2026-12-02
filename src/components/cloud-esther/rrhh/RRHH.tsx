@@ -76,16 +76,16 @@ type Mensaje = { id: number; de: "yo" | "esther"; texto: string };
 /* Si una sección falla (por ejemplo con una clínica recién creada, sin datos), no deja la
    pantalla en blanco: muestra un estado vacío. Se reinicia al cambiar de sección (key). */
 class SeccionBoundary extends Component<{ children: ReactNode }, { error: boolean; detalle: string }> {
-  state = { error: false, detalle: "" };
+  override state = { error: false, detalle: "" };
   static getDerivedStateFromError(error: unknown) {
     const msg =
       error instanceof Error ? error.message : typeof error === "string" ? error : String(error);
     return { error: true, detalle: msg };
   }
-  componentDidCatch(error: unknown, info: { componentStack?: string }) {
+  override componentDidCatch(error: unknown, info: { componentStack?: string }) {
     console.error(error, info?.componentStack);
   }
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <div className="card-grad flex min-h-[320px] flex-col items-center justify-center gap-2 p-8 text-center">
@@ -108,15 +108,15 @@ class SeccionBoundary extends Component<{ children: ReactNode }, { error: boolea
 /* Aísla los overlays de Esther (chat y ficha de persona): si fallan, NO tumban toda la pantalla
    de Recursos humanos; se muestra un aviso chico y el resto sigue funcionando. */
 class LimiteOverlay extends Component<{ children: ReactNode }, { error: boolean; detalle: string }> {
-  state = { error: false, detalle: "" };
+  override state = { error: false, detalle: "" };
   static getDerivedStateFromError(error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     return { error: true, detalle: msg };
   }
-  componentDidCatch(error: unknown, info: { componentStack?: string }) {
+  override componentDidCatch(error: unknown, info: { componentStack?: string }) {
     console.error("[Esther RRHH]", error, info?.componentStack);
   }
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <div className="fixed bottom-4 right-4 z-50 max-w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-amber-200 bg-amber-50 p-3 text-left text-xs text-amber-800 shadow-lg">
@@ -303,7 +303,7 @@ export function RRHH() {
                     { icon: "from-sky-400 to-blue-600", val: "text-sky-600", orb: "from-sky-400/20 to-blue-500/10" },
                     { icon: "from-amber-400 to-orange-500", val: "text-amber-600", orb: "from-amber-400/20 to-orange-500/10" },
                   ];
-                  const t = tonos[idx % 4];
+                  const t = tonos[idx % 4]!;
                   return (
                   <div
                     key={c.l}

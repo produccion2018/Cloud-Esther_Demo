@@ -18,7 +18,7 @@ export type AccesoPortal = {
   ingresos: number;
   /** Contraseña propia que creó el paciente (solo huella SHA-256 con sal; nunca el texto).
       Si la clínica le da un «Nuevo código», la contraseña se borra (blanqueo). */
-  clave?: { sal: string; huella: string; fecha: string };
+  clave?: { sal: string; huella: string; fecha: string } | undefined;
 };
 
 /** Huella de la contraseña del paciente (SHA-256 de sal + contraseña). */

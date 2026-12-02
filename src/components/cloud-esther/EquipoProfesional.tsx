@@ -194,7 +194,7 @@ function StatCard({
   icon: IconType
   tono?: number
 }) {
-  const t = STAT_TONOS[tono % 4]
+  const t = STAT_TONOS[tono % 4]!
   return (
     <div className={STAT_CARD}>
       <span className={`pointer-events-none absolute right-3 top-3 grid size-9 place-items-center rounded-xl bg-gradient-to-br text-white shadow-[0_8px_16px_-8px_rgba(0,0,0,0.35)] transition-transform duration-300 group-hover:scale-110 ${t.grad}`}>
@@ -314,7 +314,7 @@ function FirmaOSello({
 }: {
   label: string
   ayuda: string
-  valor?: string
+  valor?: string | undefined
   onCambio: (url: string | undefined) => void
 }) {
   const ref = useRef<HTMLInputElement>(null)

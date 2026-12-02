@@ -13,7 +13,7 @@ type Diente = {
 type Props = {
   dientes?: Diente[];
   selectedFdi?: number;
-  onSelect?: (fdi: number) => void;
+  onSelect?: ((fdi: number) => void) | undefined;
 };
 
 export function Odontograma3DViewer({ dientes = [], selectedFdi = 16, onSelect }: Props) {

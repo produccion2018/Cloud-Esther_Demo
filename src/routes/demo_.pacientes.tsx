@@ -211,7 +211,7 @@ function fechaCorta(iso: string) {
 }
 
 function edadDesde(iso: string) {
-  const [a, m, d] = iso.split("-").map(Number);
+  const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
   const hoy = new Date();
 
   let edad = hoy.getFullYear() - a;
@@ -455,7 +455,7 @@ function PacienteForm({
   onSubmit,
   onCancel,
 }: {
-  inicial?: Paciente;
+  inicial?: Paciente | undefined;
   documentosExistentes: string[];
   onSubmit: (d: DatosPaciente) => void;
   onCancel: () => void;
@@ -536,8 +536,8 @@ function PacienteForm({
 
   const [obraSocial, setObraSocial] =
     useState(
-      inicial?.obraSocial ??
-        OBRAS_SOCIALES[0],
+      (inicial?.obraSocial ??
+        OBRAS_SOCIALES[0])!,
     );
 
   const [afiliado, setAfiliado] = useState(
@@ -1165,6 +1165,7 @@ const STAT_TONES: Record<
     icon: string;
     circle: string;
     trend: string;
+    grad: string;
   }
 > = {
   primary: {

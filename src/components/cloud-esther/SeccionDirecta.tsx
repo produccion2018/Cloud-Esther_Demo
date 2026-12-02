@@ -351,7 +351,7 @@ function SeccionDirectaInner({ seccion, titulo, descripcion, icon: Icon }: Props
                       const t =
                         idx === 3 && k.v === 0
                           ? { icon: "from-slate-300 to-slate-400", val: "text-foreground", orb: "from-primary/10 to-primary/[0.04]" }
-                          : tonos[idx] ?? tonos[0];
+                          : (tonos[idx] ?? tonos[0])!;
                       return (
                         <div
                           key={k.l}
@@ -407,7 +407,7 @@ function SeccionDirectaInner({ seccion, titulo, descripcion, icon: Icon }: Props
                       value={busqueda}
                       onChange={(e) => setBusqueda(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && resultados.length > 0) elegir(resultados[0]);
+                        if (e.key === "Enter" && resultados.length > 0) elegir(resultados[0]!);
                       }}
                       placeholder="Buscar paciente por nombre, DNI o teléfono..."
                       className={`h-12 w-full rounded-2xl border border-primary/15 bg-white px-4 pl-11 text-sm text-foreground shadow-[0_2px_8px_rgba(76,29,149,0.06)] outline-none transition-all placeholder:text-muted-foreground/80 hover:border-primary/25 focus:border-primary/40 focus:ring-4 focus:ring-primary/10 ${

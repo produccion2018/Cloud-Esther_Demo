@@ -298,7 +298,8 @@ function legajo(
     emergencia: "",
     obraSocial: "",
     cbu: "",
-    sucursal: CENTRO,
+    // La sede actual de la clínica (las sedes se ajustan al entrar; antes quedaba «Sede principal»)
+    sucursal: SUCURSALES[0] ?? CENTRO,
     finContrato: "",
     jornada: 40,
     convenio: "",

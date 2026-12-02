@@ -354,7 +354,7 @@ export function Automatizaciones() {
                     { icon: "from-sky-400 to-blue-600", val: "text-sky-600", orb: "from-sky-400/20 to-blue-500/10" },
                     { icon: "from-amber-400 to-orange-500", val: "text-amber-600", orb: "from-amber-400/20 to-orange-500/10" },
                   ];
-                  const t = tonos[idx % 4];
+                  const t = tonos[idx % 4]!;
                   return (
                   <div
                     key={c.l}

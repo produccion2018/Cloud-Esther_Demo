@@ -243,11 +243,11 @@ async function pedidoDemoInterno<T>(metodo: string, ruta: string, cuerpo?: unkno
   }
   if (camino === "/actividad") return r(actividad(Number(q.get("dias") ?? 7), q.get("persona") ?? undefined));
   if (camino === "/equipo/varios" || (camino === "/equipo" && metodo === "POST")) {
-    const lista = (camino === "/equipo" ? [body] : (body.personas as Record<string, unknown>[])) ?? [];
+    const lista = (camino === "/equipo" ? [body] : (body["personas"] as Record<string, unknown>[])) ?? [];
     const libres = estado.limite - estado.personas.filter((p) => p.estado !== "desactivada").length;
     if (lista.length > libres) throw new ErrorDemo(`Tu plan permite hasta ${estado.limite} personas.`, 409);
     for (const x of lista) {
-      const email = String(x.email ?? "").toLowerCase();
+      const email = String(x["email"] ?? "").toLowerCase();
       if (estado.personas.some((p) => p.email === email)) throw new ErrorDemo(`Ya está en tu equipo: ${email}`, 409);
     }
     for (const x of lista) {
@@ -255,11 +255,11 @@ async function pedidoDemoInterno<T>(metodo: string, ruta: string, cuerpo?: unkno
       await mandarInvitacionReal({ nombre: String(x["nombre"] ?? "Persona"), email, rol: (x["rol"] as RolClinica) ?? "asistente" });
       estado.personas.push({
         id: `demo-n${estado.personas.length + 1}`,
-        nombre: String(x.nombre ?? "Persona"),
+        nombre: String(x["nombre"] ?? "Persona"),
         email,
-        ...(String(x.rol ?? "").startsWith("extra-")
-          ? { rol: "secretaria" as RolClinica, rolPropio: String(x.rol) }
-          : { rol: (x.rol as RolClinica) ?? "asistente", rolPropio: null }),
+        ...(String(x["rol"] ?? "").startsWith("extra-")
+          ? { rol: "secretaria" as RolClinica, rolPropio: String(x["rol"]) }
+          : { rol: (x["rol"] as RolClinica) ?? "asistente", rolPropio: null }),
         estado: "invitada",
         ultimoIngreso: null,
         acceso: null,
@@ -285,14 +285,14 @@ async function pedidoDemoInterno<T>(metodo: string, ruta: string, cuerpo?: unkno
     };
     if (!mr[1] && metodo === "POST") {
       const codigo = `extra-${Math.random().toString(16).slice(2, 10).padEnd(8, "0")}`;
-      estado.rolesPropios.push({ codigo, nombre: validarNombre(body.nombre), modulos: limpiarLista(body.modulos) });
+      estado.rolesPropios.push({ codigo, nombre: validarNombre(body["nombre"]), modulos: limpiarLista(body["modulos"]) });
       return r(equipo());
     }
     const rol = estado.rolesPropios.find((x) => x.codigo === mr[1]);
     if (!rol) throw new ErrorDemo("Ese rol no existe.", 404);
     if (metodo === "PATCH") {
-      if (body.nombre !== undefined) rol.nombre = validarNombre(body.nombre, rol.codigo);
-      if (body.modulos !== undefined) rol.modulos = limpiarLista(body.modulos);
+      if (body["nombre"] !== undefined) rol.nombre = validarNombre(body["nombre"], rol.codigo);
+      if (body["modulos"] !== undefined) rol.modulos = limpiarLista(body["modulos"]);
       return r(equipo());
     }
     if (metodo === "DELETE") {
@@ -317,26 +317,26 @@ async function pedidoDemoInterno<T>(metodo: string, ruta: string, cuerpo?: unkno
       return r(undefined);
     }
     const actual = p.rolPropio ?? p.rol;
-    if (body.rol && body.rol !== actual) {
+    if (body["rol"] && body["rol"] !== actual) {
       if (p.id === "demo-yo") throw new ErrorDemo("No podés quitarte el rol de Administrador a vos mismo.", 409);
-      if (String(body.rol).startsWith("extra-")) {
-        if (!estado.rolesPropios.some((x) => x.codigo === body.rol)) throw new ErrorDemo("Ese rol ya no existe en tu clínica.", 409);
+      if (String(body["rol"]).startsWith("extra-")) {
+        if (!estado.rolesPropios.some((x) => x.codigo === body["rol"])) throw new ErrorDemo("Ese rol ya no existe en tu clínica.", 409);
         p.rol = "secretaria";
-        p.rolPropio = String(body.rol);
+        p.rolPropio = String(body["rol"]);
       } else {
-        p.rol = body.rol as RolClinica;
+        p.rol = body["rol"] as RolClinica;
         p.rolPropio = null;
       }
       p.acceso = null;
     }
-    if (body.activo === false) {
+    if (body["activo"] === false) {
       if (p.id === "demo-yo") throw new ErrorDemo("No podés desactivarte a vos mismo.", 409);
       p.estado = "desactivada";
     }
-    if (body.activo === true) p.estado = p.ultimoIngreso ? "activa" : "invitada";
+    if (body["activo"] === true) p.estado = p.ultimoIngreso ? "activa" : "invitada";
     if ("modulos" in body) {
       if (p.rol === "admin") throw new ErrorDemo("El Administrador ve toda la clínica.", 409);
-      const lista = body.modulos as string[] | null;
+      const lista = body["modulos"] as string[] | null;
       p.acceso = lista === null ? null : TODOS.filter((m) => lista.includes(m) || SIEMPRE.includes(m));
     }
     return r(equipo());

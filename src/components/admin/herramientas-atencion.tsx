@@ -316,7 +316,7 @@ export function DialogoLlamada({
   onCerrar,
 }: {
   inicial: Llamada | null;
-  clinicaInicial?: string;
+  clinicaInicial?: string | undefined;
   /** Datos para completar una llamada nueva (por ejemplo, desde un pedido de la web) */
   base?: Partial<Llamada>;
   onGuardada?: (l: Llamada) => void;

@@ -15,8 +15,8 @@ export interface Conector {
   icon: string; // clave, se mapea a un ícono de lucide en el componente
   estado: EstadoConector;
   /** Datos de conexión cargados en «Configurar» (por empresa). TODO backend: guardar cifrado. */
-  config?: Record<string, string>;
-  ultimaPrueba?: string;
+  config?: Record<string, string> | undefined;
+  ultimaPrueba?: string | undefined;
 }
 
 /* De ejemplo quedan conectados n8n y WhatsApp Business (este último lo usa el módulo

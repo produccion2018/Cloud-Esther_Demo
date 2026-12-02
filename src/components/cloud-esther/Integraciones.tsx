@@ -310,7 +310,7 @@ function IntegracionesInner() {
                     orb: "from-amber-400/20 to-orange-500/10",
                   },
                 ];
-                const t = tonos[idx % 4];
+                const t = tonos[idx % 4]!;
                 return (
                   <div
                     key={k.l}

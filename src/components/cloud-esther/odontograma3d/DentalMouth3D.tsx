@@ -10,7 +10,7 @@ type Diente = {
 type Props = {
   dientes?: Diente[];
   selectedFdi?: number;
-  onSelect?: (fdi: number) => void;
+  onSelect?: ((fdi: number) => void) | undefined;
 };
 
 const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];

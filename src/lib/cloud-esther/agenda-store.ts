@@ -167,7 +167,7 @@ export type Oferta = {
   // A quién se le ofrece
   candidato: string;
   esperaId?: number;
-  telefono?: string;
+  telefono?: string | undefined;
   // Estado del ofrecimiento
   estado: EstadoOferta;
   /** Canal por el que se avisó ("Aviso interno" siempre; WhatsApp/Email cuando se conecten). */

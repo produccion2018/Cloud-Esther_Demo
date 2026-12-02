@@ -1,4 +1,5 @@
 import { telefonoInternacional } from "@/lib/clinica/whatsapp";
+import { SUCURSALES } from "@/lib/cloud-esther/agenda-store";
 import { useRef, useState } from "react";
 import { CaraEsther } from "@/components/cloud-esther/esther-ai/CaraEsther";
 import {
@@ -100,7 +101,12 @@ export function Personas({ ctx }: { ctx: Ctx }) {
   const deBaja = (x: { m: TeamMember; l: Legajo }) => x.m.status === "inactivo" || !!x.l.baja;
   const lista = conLegajo
     .filter((x) => (estado === "bajas" ? deBaja(x) : !deBaja(x)))
-    .filter((x) => ctx.sucursales.includes(x.l.sucursal) || !x.l.sucursal)
+    // Se oculta solo a quien está en una sede que el plan no muestra; si la sede guardada ya no
+    // existe (ej. «Sede principal» de antes), la persona se ve igual: nunca desaparece de la lista.
+    .filter(
+      (x) =>
+        !x.l.sucursal || ctx.sucursales.includes(x.l.sucursal) || !SUCURSALES.includes(x.l.sucursal),
+    )
     .filter((x) => !rol || x.m.role === rol)
     .filter((x) => !suc || x.l.sucursal === suc)
     .filter(
@@ -1173,8 +1179,8 @@ function LegajoForm({
           return setError("El CUIL tiene que tener 11 números (ej. 20-12345678-9).");
         const errC = validarContrato(f);
         if (errC) return setError(errC);
-        if (!dentroDelLimite(plan, "usuarios", usuariosInternos(storeEquipo.leer().miembros)))
-          return setError(MENSAJE_LIMITE.usuarios);
+        // (Editar el legajo de alguien que ya está en el equipo no suma usuarios: el tope del plan
+        //  se controla al dar de alta. Antes acá se usaba una variable inexistente y al guardar se rompía.)
         const dc = datosContrato(f, l.basico);
         const basico = dc.basico;
         const cambios: string[] = [];

@@ -121,7 +121,7 @@ export function ControlPortalPaciente({
   puedeEnviar: boolean;
   onToast: (m: string) => void;
   /** Abre la pestaña de accesos (invitar / nuevo código) */
-  onVerAccesos?: () => void;
+  onVerAccesos?: (() => void) | undefined;
 }) {
   const { config, publicados = {}, accesos } = storePortal.usar();
   const [verComo, setVerComo] = useState("");

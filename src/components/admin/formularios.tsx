@@ -22,7 +22,7 @@ export function Pestanas<T extends string>({
   onCambiar,
 }: {
   valor: T;
-  opciones: { id: T; label: string; cantidad?: number }[];
+  opciones: { id: T; label: string; cantidad?: number | undefined }[];
   onCambiar: (v: T) => void;
 }) {
   return (

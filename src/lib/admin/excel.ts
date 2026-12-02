@@ -150,7 +150,7 @@ export function armarExcel(hoja: string, filas: Celda[][]): Uint8Array {
 /** Descarga la planilla: «nombre-2026-10-13.xlsx». */
 export function descargarExcel(nombre: string, hoja: string, filas: Celda[][]) {
   const datos = armarExcel(hoja, filas);
-  const blob = new Blob([datos], {
+  const blob = new Blob([datos as BlobPart], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   const url = URL.createObjectURL(blob);

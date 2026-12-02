@@ -40,7 +40,7 @@ import { nivelModulo, useConIA, type NivelModulo } from "@/lib/cloud-esther/nive
 import { MODULES, ModuleIcon, PLANS, availableIn, planLevel, useCloudEsther, type PlanId } from "@/lib/cloud-esther/data";
 import { SedesEditor } from "@/components/cloud-esther/SedesEditor";
 import { idFiscalDe } from "@/lib/cloud-esther/id-fiscal";
-import { PAISES_FISCALES, setFacturacion, storeFacturacion } from "@/lib/cloud-esther/facturacion-store";
+import { PAISES_FISCALES, setFacturacion, storeFacturacion, type ConfigFiscal } from "@/lib/cloud-esther/facturacion-store";
 import { capitalizarSede } from "@/lib/utils";
 import { descargarCopiaCompleta } from "@/lib/cloud-esther/copia-datos";
 import { FeriadosClinica } from "@/components/cloud-esther/FeriadosClinica";
@@ -609,7 +609,7 @@ function GeneralTab({
       const sinComprobantes = storeFacturacion.leer().comprobantes.length === 0;
       return {
         ...c,
-        ...(limpios.pais && sinComprobantes && PAISES_FISCALES.some((p) => p.id === limpios.pais) ? { pais: limpios.pais } : {}),
+        ...(limpios.pais && sinComprobantes && PAISES_FISCALES.some((p) => p.id === limpios.pais) ? { pais: limpios.pais as ConfigFiscal["pais"] } : {}),
         ...(!c.idFiscal.trim() || c.idFiscal === antes.identificacionFiscal ? { idFiscal: limpios.identificacionFiscal } : {}),
         ...(!c.razonSocial.trim() || c.razonSocial === antes.nombre ? { razonSocial: limpios.nombre } : {}),
         ...(!c.domicilio.trim() || c.domicilio === antes.direccion ? { domicilio: limpios.direccion } : {}),

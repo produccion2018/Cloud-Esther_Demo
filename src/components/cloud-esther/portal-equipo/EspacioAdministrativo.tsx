@@ -1084,7 +1084,7 @@ function Documentos({
           {(
             [
               { id: "constancia", t: "Constancia", d: "de asistencia", c: "from-sky-500 to-indigo-500" },
-              ...(verImportes ? [{ id: "recibo", t: "Recibo", d: "del último pago", c: "from-emerald-500 to-teal-500" }] : []),
+              ...(verImportes ? [{ id: "recibo" as const, t: "Recibo", d: "del último pago", c: "from-emerald-500 to-teal-500" }] : []),
               { id: "presupuesto", t: "Presupuesto", d: "vigente del paciente", c: "from-primary to-fuchsia-500" },
             ] as const
           ).map((x) => (

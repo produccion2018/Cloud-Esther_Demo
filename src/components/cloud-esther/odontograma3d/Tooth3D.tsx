@@ -9,7 +9,7 @@ export type Tooth3DProps = {
   rotation?: [number, number, number];
   scale?: [number, number, number];
   selected?: boolean;
-  onSelect?: (fdi: number) => void;
+  onSelect?: ((fdi: number) => void) | undefined;
 };
 
 const ESTADO_COLOR: Record<string, string> = {
@@ -112,7 +112,7 @@ export function Tooth3D({
     );
   }
 
-  const color = ESTADO_COLOR[estado] ?? ESTADO_COLOR.sano;
+  const color = ESTADO_COLOR[estado] ?? ESTADO_COLOR["sano"];
 
   return (
     <group
@@ -132,12 +132,12 @@ export function Tooth3D({
       )}
 
       <mesh geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial color={color} roughness={0.24} metalness={0.02} />
+        <meshStandardMaterial color={color!} roughness={0.24} metalness={0.02} />
       </mesh>
 
       <mesh position={[0, shape.height * 0.34, 0]} scale={[1, 0.55, 1]}>
         <sphereGeometry args={[shape.cusp, 12, 8]} />
-        <meshStandardMaterial color={color} roughness={0.22} />
+        <meshStandardMaterial color={color!} roughness={0.22} />
       </mesh>
 
       {estado === "caries" && (

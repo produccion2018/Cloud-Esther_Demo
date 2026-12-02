@@ -805,11 +805,11 @@ function AppEquipo({
   onSalir: () => void;
 }) {
   const clinicaReal = useClinicaReal();
+  // Las sedes que cargó la clínica en Configuración (antes se buscaban con un id que no existe
+  // y el portal mostraba siempre las sedes por defecto)
+  const { clinic: idClinica } = useCloudEsther();
   if (real && clinicaReal)
-    ajustarCatalogosClinica(
-      clinicaReal.sesion.clinica.nombre,
-      cargarSettings(clinicaReal.sesion.clinica.id).sucursales,
-    );
+    ajustarCatalogosClinica(clinicaReal.sesion.clinica.nombre, cargarSettings(idClinica).sucursales);
   const slugReal = real ? clinicaReal?.slug : undefined;
   // Rol y plan de ahora (si la sesión venció, se vuelve a ingresar)
   useEffect(() => {

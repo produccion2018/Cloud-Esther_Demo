@@ -162,8 +162,8 @@ const EVENTO_CAMBIO = "cloud-esther-settings-changed";
 function aplicarSidebarAlDocumento(settings: ClinicSettings) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.dataset.sidebarColor = settings.sidebarColor;
-  root.dataset.sidebarDark = settings.darkModeSidebar ? "true" : "false";
+  root.dataset["sidebarColor"] = settings.sidebarColor;
+  root.dataset["sidebarDark"] = settings.darkModeSidebar ? "true" : "false";
 }
 
 export function cargarSettings(clinicId: string): ClinicSettings {

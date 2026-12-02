@@ -121,7 +121,7 @@ export function SolicitudesContratacion() {
                     </span>
                   )}
                   {c.estado === "pendiente" && c.pagoEnLinea && c.pagoEnLinea !== "sin_iniciar" && (
-                    <Pildora tono={PAGO_EN_LINEA[c.pagoEnLinea].tono}>{PAGO_EN_LINEA[c.pagoEnLinea].texto}</Pildora>
+                    <Pildora tono={PAGO_EN_LINEA[c.pagoEnLinea]!.tono}>{PAGO_EN_LINEA[c.pagoEnLinea]!.texto}</Pildora>
                   )}
                   <Pildora tono={ESTADO[c.estado].tono}>{ESTADO[c.estado].texto}</Pildora>
                 </button>

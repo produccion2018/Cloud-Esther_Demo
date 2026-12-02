@@ -54,7 +54,12 @@ const json = (route: Route, body: unknown, status = 200) =>
 export async function servidorFalso(
   page: Page,
   inicial?: Record<string, unknown>,
+  opciones?: { plan?: string },
 ): Promise<ServidorFalso> {
+  const sesionClinica = {
+    ...SESION_CLINICA,
+    clinica: { ...SESION_CLINICA.clinica, plan: opciones?.plan ?? SESION_CLINICA.clinica.plan },
+  };
   const s: ServidorFalso = {
     pedidos: [],
     datos: new Map(),
@@ -107,7 +112,7 @@ export async function servidorFalso(
     if (ruta === `${base}/ingresar`) {
       if (b["clave"] !== s.clave || b["email"] !== USUARIO_CLINICA.email)
         return texto(route, 401, "El correo o la contraseña no son correctos.");
-      return json(route, SESION_CLINICA);
+      return json(route, sesionClinica);
     }
     if (ruta === `${base}/cambiar-clave`) {
       if (s.errorCambioClave) return texto(route, 400, s.errorCambioClave);
@@ -116,7 +121,7 @@ export async function servidorFalso(
       return route.fulfill({ status: 204, body: "" });
     }
     if (ruta === `${base}/sesion`) {
-      const { token: _t, ...resto } = SESION_CLINICA;
+      const { token: _t, ...resto } = sesionClinica;
       return json(route, resto);
     }
     if (ruta === `${base}/datos`)

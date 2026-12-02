@@ -6,8 +6,8 @@ export interface ScheduleDay {
   active: boolean;
   start: string;
   end: string;
-  breakStart?: string;
-  breakEnd?: string;
+  breakStart?: string | undefined;
+  breakEnd?: string | undefined;
 }
 
 export interface Commission {
@@ -31,8 +31,8 @@ export interface TeamMember {
   /** Firma del profesional (imagen) y sello/cuño (imagen), cargadas una vez en su perfil.
       Se usan en sus documentos (recetas, historia clínica). Son imágenes, NO una firma
       digital certificada. */
-  firmaUrl?: string;
-  selloUrl?: string;
+  firmaUrl?: string | undefined;
+  selloUrl?: string | undefined;
   office?: string;
   email: string;
   phone: string;

@@ -261,6 +261,7 @@ function EditarRol({
     } finally {
       setGuardando(false);
     }
+    return undefined;
   };
 
   return (

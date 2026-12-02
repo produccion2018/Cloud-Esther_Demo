@@ -8,7 +8,7 @@ export class LimiteSeccion extends Component<
   { children: ReactNode },
   { error: boolean; detalle: string }
 > {
-  state = { error: false, detalle: "" };
+  override state = { error: false, detalle: "" };
 
   static getDerivedStateFromError(error: unknown) {
     const msg =
@@ -16,13 +16,13 @@ export class LimiteSeccion extends Component<
     return { error: true, detalle: msg };
   }
 
-  componentDidCatch(error: unknown, info: { componentStack?: string }) {
+  override componentDidCatch(error: unknown, info: { componentStack?: string }) {
     console.error(error, info?.componentStack);
     const primeraLinea = (info?.componentStack ?? "").trim().split("\n")[0]?.trim() ?? "";
     if (primeraLinea) this.setState((s) => ({ ...s, detalle: `${s.detalle} · en ${primeraLinea}` }));
   }
 
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <div className="grid min-h-[60vh] place-items-center px-4">

@@ -21,12 +21,12 @@ class Limite3D extends Component<
   { children: ReactNode },
   { error: boolean; intentos: number }
 > {
-  state = { error: false, intentos: 0 };
+  override state = { error: false, intentos: 0 };
   timer: ReturnType<typeof setTimeout> | null = null;
   static getDerivedStateFromError() {
     return { error: true };
   }
-  componentDidCatch(e: unknown) {
+  override componentDidCatch(e: unknown) {
     console.error("[Boca 3D]", e);
     // Reintento automático: a veces el navegador libera un contexto gráfico y el 3D abre al
     // segundo intento. Se prueba hasta 2 veces antes de mostrar el aviso.
@@ -36,10 +36,10 @@ class Limite3D extends Component<
       }, 800);
     }
   }
-  componentWillUnmount() {
+  override componentWillUnmount() {
     if (this.timer) clearTimeout(this.timer);
   }
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <div className="grid h-full place-items-center text-sm text-muted-foreground">
@@ -106,7 +106,7 @@ class ReintentoBoundary extends Component<
   { children: ReactNode; onReintentar: () => void },
   { error: boolean; detalle: string; diag: string }
 > {
-  state = { error: false, detalle: "", diag: "" };
+  override state = { error: false, detalle: "", diag: "" };
   static getDerivedStateFromError(e: unknown) {
     return {
       error: true,
@@ -114,7 +114,7 @@ class ReintentoBoundary extends Component<
       diag: diagnosticoWebGL(),
     };
   }
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <div className="grid h-full place-items-center p-6 text-center">
@@ -195,7 +195,7 @@ export function BocaRealista({
   mostrarInfo = true,
   leyenda,
 }: {
-  pacienteNombre?: string;
+  pacienteNombre?: string | undefined;
   /** Título que se muestra arriba: "Odontograma 3D" o "Periodoncia" según dónde se use. */
   titulo?: string;
   /** Color de cada pieza por su número FDI (estado clínico / periodontal). */

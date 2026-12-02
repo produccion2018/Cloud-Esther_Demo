@@ -309,7 +309,7 @@ function Calendario({ editable }: { editable: boolean }) {
 
           {/* Lista del mes (en celular se ve solo esto) */}
           <div className="mt-4">
-            <p className="mb-2 text-sm font-bold">Publicaciones de {MESES[mes.m].toLowerCase()}</p>
+            <p className="mb-2 text-sm font-bold">Publicaciones de {MESES[mes.m]!.toLowerCase()}</p>
             {delMes.length === 0 ? (
               <Vacio titulo="No hay publicaciones este mes" texto="Agregá la primera con «Nueva publicación»." />
             ) : (
@@ -350,7 +350,7 @@ function DialogoPublicacion({
   onCerrar,
 }: {
   inicial: Publicacion | null;
-  dia?: string;
+  dia?: string | undefined;
   editable: boolean;
   onCerrar: () => void;
 }) {

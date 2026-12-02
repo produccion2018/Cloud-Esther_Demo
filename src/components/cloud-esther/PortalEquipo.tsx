@@ -622,7 +622,7 @@ function LoginEquipo({ onIngresar }: { onIngresar: (id: string) => void }) {
       return { error: "Tu invitación todavía no fue aceptada. Pedile a la clínica que la active." };
     if (m.status !== "activo")
       return { error: "Tu usuario está desactivado. Comunicate con la clínica." };
-    const a = storeEquipoPortal.leer().accesos[m.id] ?? asegurarAcceso(m.id);
+    const a = asegurarAcceso(m.id);
     if (a.estado === "Revocado")
       return { error: "Tu acceso al portal fue suspendido por la clínica." };
     return { m, a };

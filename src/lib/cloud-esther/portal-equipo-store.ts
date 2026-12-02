@@ -44,7 +44,7 @@ type Estado = {
   eventos: EventoEquipo[];
 };
 
-/** Código de 6 dígitos fijo por integrante (para practicar sin tener que anotarlo). */
+/** Código viejo, calculado a partir del integrante: ya no se usa para entrar (se reemplaza al azar). */
 export function codigoInicial(miembroId: string) {
   let h = 0;
   for (const c of miembroId) h = (h * 31 + c.charCodeAt(0)) % 900000;
@@ -86,10 +86,18 @@ export function registrarEventoEquipo(miembroId: string, accion: string, detalle
 }
 
 /** Acceso del integrante; si no tiene y está activo, se crea con su código inicial. */
+/** Código de 6 números al azar (no se puede adivinar a partir del integrante). */
+export function codigoAlAzar(): string {
+  const n = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(n);
+  return String(100000 + ((n[0] ?? 0) % 900000));
+}
+
+/** Acceso del integrante al portal. Si no tenía, o tenía el código viejo calculable, se le da uno al azar. */
 export function asegurarAcceso(miembroId: string): AccesoEquipo {
   const actual = storeEquipoPortal.leer().accesos[miembroId];
-  if (actual) return actual;
-  const nuevo: AccesoEquipo = { codigo: codigoInicial(miembroId), estado: "Activo", ingresos: 0 };
+  if (actual && actual.codigo !== codigoInicial(miembroId)) return actual;
+  const nuevo: AccesoEquipo = { estado: "Activo", ingresos: 0, ...actual, codigo: codigoAlAzar() };
   setEquipoPortal("accesos", (prev) => ({ ...prev, [miembroId]: nuevo }));
   return nuevo;
 }

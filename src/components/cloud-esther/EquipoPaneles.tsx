@@ -1469,7 +1469,7 @@ export function PortalEquipoMonitor({ onToast }: { onToast: (m: string) => void 
                             onClick={() => setVerCodigo(verCodigo === m.id ? null : m.id)}
                           >
                             {verCodigo === m.id
-                              ? (a?.codigo ?? asegurarAcceso(m.id).codigo)
+                              ? asegurarAcceso(m.id).codigo
                               : "•••••• ver"}
                           </button>
                         )}
@@ -1496,7 +1496,7 @@ export function PortalEquipoMonitor({ onToast }: { onToast: (m: string) => void 
                           {!revocado && m.phone && (
                             <a
                               href={`https://wa.me/${telefonoInternacional(m.phone)}?text=${encodeURIComponent(
-                                `Hola ${m.firstName}: para entrar al Portal del equipo abrí ${typeof window !== "undefined" ? window.location.origin : ""}/equipo e ingresá con tu correo (${m.email}) y este código: ${(a ?? asegurarAcceso(m.id)).codigo}`,
+                                `Hola ${m.firstName}: para entrar al Portal del equipo abrí ${typeof window !== "undefined" ? window.location.origin : ""}/equipo e ingresá con tu correo (${m.email}) y este código: ${asegurarAcceso(m.id).codigo}`,
                               )}`}
                               target="_blank"
                               rel="noreferrer"

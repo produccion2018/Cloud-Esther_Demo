@@ -151,12 +151,25 @@ export function existeCuentaLocal(emailCrudo: string): boolean {
 
 /** Entrar al demo con el enlace que llegó por correo (demo controlado por el servidor).
  *  Si en este navegador no había cuenta para ese correo, se crea una de demo (datos de ejemplo). */
-export function entrarCuentaDemoServidor(datos: { email: string; nombre: string; clinica: string }): Sesion {
+export function entrarCuentaDemoServidor(datos: {
+  email: string;
+  nombre: string;
+  clinica: string;
+  /** Empresa que el servidor usa para este demo (igual en todos los dispositivos) */
+  clinicaId?: string | null;
+}): Sesion {
   const email = normalizarEmail(datos.email);
-  const cuentas = leerJSON<CuentaGuardada[]>(KEY_CUENTAS, []);
+  let cuentas = leerJSON<CuentaGuardada[]>(KEY_CUENTAS, []);
   let cuenta = cuentas.find((c) => c.usuario.email === email);
+  // Si este navegador tenía otra empresa para el mismo demo, se usa la del servidor
+  if (cuenta && datos.clinicaId && cuenta.clinica.id !== datos.clinicaId) {
+    const id = datos.clinicaId;
+    cuenta = { ...cuenta, clinica: { ...cuenta.clinica, id }, usuario: { ...cuenta.usuario, clinicId: id } };
+    cuentas = cuentas.map((c) => (c.usuario.email === email ? cuenta! : c));
+    escribirJSON(KEY_CUENTAS, cuentas);
+  }
   if (!cuenta) {
-    const clinica: Clinica = { id: nuevoId("clinica"), nombre: capitalizarNombre(datos.clinica) };
+    const clinica: Clinica = { id: datos.clinicaId || nuevoId("clinica"), nombre: capitalizarNombre(datos.clinica) };
     cuenta = {
       usuario: { id: nuevoId("usuario"), nombre: capitalizarNombre(datos.nombre), email, clinicId: clinica.id },
       clinica,

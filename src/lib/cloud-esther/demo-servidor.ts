@@ -269,6 +269,21 @@ async function textoError(r: Response) {
 
 /* ───────────── Acciones ───────────── */
 
+/** Empresa única del demo en el servidor: la misma en el celular, la notebook o la tablet.
+ *  null si no hay servidor o no responde (se sigue con la de este navegador, como antes). */
+export async function empresaDelDemoServidor(): Promise<string | null> {
+  const token = leerGuardado()?.token;
+  if (!API_URL || !token) return null;
+  try {
+    const r = await pedir("GET", "/demo/empresa", undefined, token);
+    if (!r.ok) return null;
+    const { empresa } = (await r.json()) as { empresa?: unknown };
+    return typeof empresa === "string" && /^[a-z0-9]{1,40}$/.test(empresa) ? empresa : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Registrarse en el demo: NO entra todavía. Le llega el correo de bienvenida con el botón
  *  para confirmar el correo y entrar (ahí arranca el reloj). */
 export async function registrarDemoEnServidor(datos: {

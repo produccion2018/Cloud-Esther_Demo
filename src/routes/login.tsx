@@ -22,6 +22,7 @@ import {
 import {
   DEMO_EN_SERVIDOR,
   entrarConEnlaceDemo,
+  empresaDelDemoServidor,
   entrarComoInvitadoDemo,
   iniciarSesionDemoServidor,
 } from "@/lib/cloud-esther/demo-servidor";
@@ -67,7 +68,7 @@ function Login() {
     const m = /[#&]demoinvitado=([A-Za-z0-9_-]{20,200})/.exec(window.location.hash);
     if (!m?.[1]) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    void entrarComoInvitadoDemo(m[1]).then((r) => {
+    void entrarComoInvitadoDemo(m[1]).then(async (r) => {
       if (!r.ok) {
         setError(r.error);
         return;
@@ -76,7 +77,7 @@ function Login() {
         email: r.invitado.email,
         nombre: r.invitado.nombre,
         clinica: r.estado.clinica,
-        clinicaId: r.invitado.clinicaId,
+        clinicaId: (await empresaDelDemoServidor()) ?? r.invitado.clinicaId,
       });
       void navigate({ to: "/demo" });
     });
@@ -85,7 +86,7 @@ function Login() {
     const m = /[#&]demo=([A-Za-z0-9_-]{20,200})/.exec(window.location.hash);
     if (!m?.[1]) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    void entrarConEnlaceDemo(m[1]).then((r) => {
+    void entrarConEnlaceDemo(m[1]).then(async (r) => {
       if (!r.ok) {
         setError(r.error);
         return;
@@ -94,6 +95,7 @@ function Login() {
         email: r.estado.email,
         nombre: r.estado.nombre,
         clinica: r.estado.clinica,
+        clinicaId: await empresaDelDemoServidor(),
       });
       void navigate({ to: "/demo" });
     });
@@ -380,6 +382,7 @@ function Login() {
                         email: srv.estado.email,
                         nombre: srv.estado.nombre,
                         clinica: srv.estado.clinica,
+                        clinicaId: await empresaDelDemoServidor(),
                       });
                       setError(null);
                       void navigate({ to: "/demo" });

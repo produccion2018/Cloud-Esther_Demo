@@ -8,6 +8,7 @@ import {
   Pencil,
   Phone,
   Search,
+  Smartphone,
   UserRound,
   Users,
 } from "lucide-react";
@@ -31,7 +32,7 @@ import { AdminShell } from "@/components/admin/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { CON_BACKEND, entrarComoSoporte, guardarMontosClinica, ponerCapacidadExtra } from "@/lib/admin/api";
+import { CON_BACKEND, entrarComoSoporte, guardarMontosClinica, ponerCapacidadExtra, quitarDosPasosClinica } from "@/lib/admin/api";
 import { RECORDATORIO_ASESOR } from "@/lib/cloud-esther/cambio-plan";
 import { usePreciosModulos } from "@/lib/cloud-esther/precios-modulos";
 import { useAccion, useClinicas, usePlanes } from "@/lib/admin/consultas";
@@ -559,6 +560,11 @@ function EntrarComoSoporte({ clinica: c }: { clinica: Clinica }) {
   const entrar = useAccion(entrarComoSoporte, ["actividad"]);
   const suspendida = c.estadoPago === "suspendida";
   const sinDireccion = !c.slug;
+  const [abierto2, setAbierto2] = useState(false);
+  const [correo2, setCorreo2] = useState("");
+  const [motivo2, setMotivo2] = useState("");
+  const [error2, setError2] = useState<string | null>(null);
+  const quitar2 = useAccion(quitarDosPasosClinica, ["actividad"], "Listo: ya puede entrar con su correo y contraseña (le avisamos por correo)");
 
   const confirmarEntrada = () => {
     setError(null);
@@ -595,17 +601,30 @@ function EntrarComoSoporte({ clinica: c }: { clinica: Clinica }) {
         <b>solo lectura</b> (no se puede cambiar nada), no muestra el chat interno y dura 30
         minutos. Queda registrado en la auditoría con el motivo.
       </p>
-      <Button
-        className="mt-3"
-        size="sm"
-        disabled={!CON_BACKEND || suspendida || sinDireccion}
-        onClick={() => {
-          setError(null);
-          setAbierto(true);
-        }}
-      >
-        <Eye className="mr-1.5 h-4 w-4" /> Entrar como la clínica (solo lectura)
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={!CON_BACKEND || suspendida || sinDireccion}
+          onClick={() => {
+            setError(null);
+            setAbierto(true);
+          }}
+        >
+          <Eye className="mr-1.5 h-4 w-4" /> Entrar como la clínica (solo lectura)
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!CON_BACKEND}
+          title="Alguien de la clínica perdió el celular y sus códigos de recuperación"
+          onClick={() => {
+            setError2(null);
+            setAbierto2(true);
+          }}
+        >
+          <Smartphone className="mr-1.5 h-4 w-4" /> Celular perdido (quitar 2.º paso)
+        </Button>
+      </div>
       {(!CON_BACKEND || suspendida || sinDireccion) && (
         <p className="mt-2 text-[11px] text-muted-foreground">
           {!CON_BACKEND
@@ -634,6 +653,43 @@ function EntrarComoSoporte({ clinica: c }: { clinica: Clinica }) {
             autoFocus
             onChange={(e) => setMotivo(e.target.value)}
           />
+        </Campo>
+      </DialogoFormulario>
+
+      <DialogoFormulario
+        abierto={abierto2}
+        titulo={`Celular perdido · ${c.nombre}`}
+        descripcion="Le quita la verificación en dos pasos a esa persona: entra con su correo y contraseña y la vuelve a activar con el celular nuevo. Se cierran sus sesiones, se le avisa por correo y queda en la auditoría."
+        onCerrar={() => setAbierto2(false)}
+        onGuardar={() => {
+          setError2(null);
+          if (!correo2.includes("@")) return setError2("Escribí el correo de la persona.");
+          if (motivo2.trim().length < 10) return setError2("Escribí el motivo y cómo confirmaste que es esa persona.");
+          quitar2.mutate(
+            { id: c.id, email: correo2.trim(), motivo: motivo2.trim() },
+            {
+              onSuccess: () => {
+                setAbierto2(false);
+                setCorreo2("");
+                setMotivo2("");
+              },
+              onError: (e) => setError2(e instanceof Error ? e.message : "No se pudo."),
+            },
+          );
+        }}
+        guardando={quitar2.isPending}
+        error={error2}
+        textoGuardar="Quitar la verificación"
+      >
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Antes, confirmá que es esa persona: llamala al teléfono de la ficha o pedile al Administrador de la clínica que lo confirme. Nunca solo por un
+          mensaje.
+        </p>
+        <Campo label="Correo de la persona">
+          <input className={INPUT} type="email" value={correo2} onChange={(e) => setCorreo2(e.target.value)} autoFocus />
+        </Campo>
+        <Campo label="Motivo y cómo lo confirmaste" ayuda="Ej.: Le robaron el celular; lo confirmé llamando al teléfono de la ficha (ticket #123)">
+          <textarea className={`${INPUT} h-20 resize-none py-2`} value={motivo2} maxLength={300} onChange={(e) => setMotivo2(e.target.value)} />
         </Campo>
       </DialogoFormulario>
     </div>

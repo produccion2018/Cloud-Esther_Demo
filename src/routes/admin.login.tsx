@@ -195,7 +195,8 @@ function AdminLogin() {
               className="h-12 text-center text-2xl tracking-[0.4em]"
             />
             <p className="text-xs text-muted-foreground">
-              ¿Perdiste el teléfono? Escribí uno de tus códigos de recuperación.
+              ¿Perdiste el teléfono? Escribí uno de tus códigos de recuperación. Si no los tenés,
+              pedile al Dueño que reinicie tu verificación desde «Equipo y accesos».
             </p>
           </div>
           {avisoError}

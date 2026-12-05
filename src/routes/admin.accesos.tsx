@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Copy, KeyRound, ShieldCheck, UserPlus } from "lucide-react";
+import { Copy, KeyRound, ShieldCheck, Smartphone, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Cargando, Seccion } from "@/components/admin/bits";
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { actualizarAdmin, invitarAdmin } from "@/lib/admin/api";
+import { actualizarAdmin, invitarAdmin, reiniciar2faAdmin } from "@/lib/admin/api";
 import { useAccion, useEquipo } from "@/lib/admin/consultas";
 import { haceCuanto } from "@/lib/admin/formato";
 import { useSesionAdmin } from "@/lib/admin/sesion";
@@ -70,6 +70,7 @@ function AccessPage() {
     ["equipo"],
     "Acceso actualizado",
   );
+  const reiniciar2fa = useAccion(reiniciar2faAdmin, ["equipo"], "Listo: en su próximo ingreso escanea un QR nuevo con su celular");
   if (!canAccess(role, "/admin/accesos")) return <RestrictedView />;
 
   return (
@@ -199,6 +200,22 @@ function AccessPage() {
                         {haceCuanto(a.ultimoAcceso)}
                       </td>
                       <td className="px-5 py-3 text-right">
+                        {!yo && a.rol !== "owner" && accesoTotal(role) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="mr-1"
+                            title="Perdió o cambió el celular: en su próximo ingreso escanea un código QR nuevo"
+                            disabled={reiniciar2fa.isPending}
+                            onClick={() =>
+                              window.confirm(
+                                `¿Reiniciar la verificación en dos pasos de ${a.nombre}? Se le cierran las sesiones y, al volver a entrar con su correo y contraseña, escanea un QR nuevo con su celular. Hacelo solo si confirmaste que es esa persona.`,
+                              ) && reiniciar2fa.mutate(a.id)
+                            }
+                          >
+                            <Smartphone className="mr-1 h-3.5 w-3.5" /> Celular perdido
+                          </Button>
+                        )}
                         {!yo && (
                           <Button
                             size="sm"

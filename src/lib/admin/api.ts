@@ -497,6 +497,30 @@ export async function reiniciar2faAdmin(id: string): Promise<void> {
   return http<void>("POST", `/admin/auth/2fa/reset/${id}`, {});
 }
 
+/* Mi verificación en dos pasos (Mi perfil): celular nuevo y códigos de recuperación nuevos */
+export type EstadoMi2fa = { activa: boolean; desde: string | null; codigosRestantes: number };
+export async function verMi2fa(): Promise<EstadoMi2fa> {
+  if (!CON_BACKEND) return { activa: true, desde: null, codigosRestantes: 8 };
+  return http("GET", "/admin/auth/2fa");
+}
+export async function iniciarCelularNuevo(clave: string): Promise<{ secreto: string; uri: string }> {
+  if (!CON_BACKEND) throw new ErrorApi("Necesita el servidor conectado.");
+  return http("POST", "/admin/auth/2fa/celular-nuevo", { clave });
+}
+export async function confirmarCelularNuevo(codigo: string): Promise<{ codigosRecuperacion: string[] }> {
+  if (!CON_BACKEND) throw new ErrorApi("Necesita el servidor conectado.");
+  return http("POST", "/admin/auth/2fa/celular-nuevo/confirmar", { codigo });
+}
+export async function codigosRecuperacionNuevos(clave: string): Promise<{ codigosRecuperacion: string[] }> {
+  if (!CON_BACKEND) throw new ErrorApi("Necesita el servidor conectado.");
+  return http("POST", "/admin/auth/2fa/codigos-nuevos", { clave });
+}
+/** Una persona de una clínica perdió el celular y sus códigos: soporte le quita el 2.º paso. */
+export async function quitarDosPasosClinica(d: { id: string; email: string; motivo: string }): Promise<{ persona: string }> {
+  if (!CON_BACKEND) throw new ErrorApi("Necesita el servidor conectado.");
+  return http("POST", `/admin/clinicas/${d.id}/quitar-dos-pasos`, { email: d.email, motivo: d.motivo });
+}
+
 /** Devuelve el enlace solo en modo sin backend (para poder probar sin correo). */
 /** Mis datos y permisos de ahora (si el Dueño cambió mis permisos, se ven al instante). */
 export async function obtenerMiUsuario(): Promise<AdminUser | null> {

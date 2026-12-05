@@ -248,7 +248,7 @@ function Ingresar({ slug }: { slug: string }) {
           className="h-14 rounded-2xl text-center font-mono text-2xl tracking-[0.4em]"
           aria-label="Código de verificación"
         />
-        <p className="text-xs text-muted-foreground">¿Perdiste el celular? Escribí uno de tus códigos de recuperación (ej. ABCD-1234) o pedile al Administrador que te la quite.</p>
+        <p className="text-xs text-muted-foreground">¿Perdiste el celular? Escribí uno de tus códigos de recuperación (ej. ABCD-1234) o pedile al Administrador de tu clínica que te la quite. Si sos el Administrador, escribile al soporte de Cloud Esther.</p>
         {error && <MensajeError>{error}</MensajeError>}
         <Button type="submit" className="ce-boton h-12 w-full rounded-full text-base" disabled={cargando}>
           {cargando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

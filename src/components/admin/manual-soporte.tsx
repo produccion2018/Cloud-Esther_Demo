@@ -192,6 +192,24 @@ const MANUAL: Capitulo[] = [
       },
       {
         tipo: "caso",
+        titulo: "Perdió o le robaron el celular (verificación en dos pasos)",
+        sintoma: "«Me pide el código de 6 números y no tengo el celular», «cambié de celular y ya no me llegan los códigos».",
+        revisar: [
+          "Si tiene los códigos de recuperación (los que se descargan al activar): con uno de esos entra al toque.",
+          "Si todavía tiene la sesión abierta en la compu: puede quitarla con su contraseña en «Mi cuenta › Seguridad» y activarla de nuevo con el celular nuevo.",
+          "Si es alguien del equipo de la clínica: el Administrador de su clínica se la quita desde «Seguridad › Personas».",
+          "Confirmá que es esa persona: llamala al teléfono de la ficha o pedile al Administrador de la clínica que lo confirme. Nunca solo por un mensaje o un correo.",
+        ],
+        resolver: [
+          "Si es el Administrador de la clínica (o nadie de la clínica puede): «Clínicas clientes» › la clínica › «Celular perdido (quitar 2.º paso)», con el correo de la persona y el motivo.",
+          "Se le cierran las sesiones abiertas (por si le robaron el celular), le llega un correo de aviso y queda en la auditoría.",
+          "Decile que entre con su correo y su contraseña, que vuelva a activar la verificación con el celular nuevo y que guarde los códigos de recuperación en la compu o en papel.",
+          "Alguien de nuestro equipo (panel): el Dueño lo resuelve en «Equipo y accesos» › «Celular perdido»; al volver a entrar escanea un QR nuevo.",
+        ],
+        escalar: "Si es el Dueño y no tiene ni la sesión abierta ni los códigos: lo reinicia quien administra el servidor (comando admin:reiniciar-2fa).",
+      },
+      {
+        tipo: "caso",
         titulo: "Clínica suspendida o pago rechazado",
         sintoma: "«Me dice que mi cuenta está suspendida», «no puedo usar un módulo».",
         revisar: ["Ficha de clínica: estado de pago y plan.", "Si el módulo que pide está incluido en su plan."],
@@ -346,6 +364,7 @@ const MANUAL: Capitulo[] = [
         tipo: "lista",
         items: [
           "Nunca pidas ni anotes contraseñas, códigos de verificación ni datos de tarjetas.",
+          "Antes de quitarle la verificación en dos pasos a alguien, confirmá que es esa persona (llamada al teléfono de la ficha o confirmación del Administrador de la clínica).",
           "Los datos de los pacientes son de la clínica: no se sacan del sistema, no se comparten, no se mandan por WhatsApp personal.",
           "Entrá a una clínica solo con un motivo real y anotado.",
           "Todo queda en el ticket: lo que hiciste, lo que dijiste y lo que falta.",
@@ -369,6 +388,7 @@ const MANUAL: Capitulo[] = [
           "Pedidos de borrar datos, exportar todo o dar de baja.",
           "Temas de precios, planes, descuentos o reclamos de cobro.",
           "Conexiones de Cloud Esther: certificado de ARCA, app de Meta (WhatsApp), IA.",
+          "Si el Dueño perdió el celular y no tiene los códigos de recuperación.",
           "Un error del sistema que no tiene forma de evitarse.",
         ],
       },

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Seccion } from "@/components/admin/bits";
 import { CampoClave, ReglasClave } from "@/components/admin/campos-clave";
+import { MiDosPasos } from "@/components/admin/mi-dos-pasos";
 import { roleDescription, roleLabel, useRole } from "@/components/admin/role";
 import { AdminShell } from "@/components/admin/shell";
 import { Button } from "@/components/ui/button";
@@ -189,6 +190,7 @@ function AccountPage() {
           </div>
         </form>
       </Seccion>
+      <MiDosPasos />
       <Apariencia />
     </AdminShell>
   );

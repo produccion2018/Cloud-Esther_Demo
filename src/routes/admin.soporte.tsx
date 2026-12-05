@@ -45,6 +45,7 @@ import { AdminShell } from "@/components/admin/shell";
 import { descargarExcel } from "@/lib/admin/excel";
 import { Button } from "@/components/ui/button";
 import { ConexionesPanel } from "@/components/admin/conexiones";
+import { ManualSoporte } from "@/components/admin/manual-soporte";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -114,7 +115,7 @@ const ESTADO_TONO: Record<EstadoTicket, "primario" | "alerta" | "ok" | "neutro">
 const SELECT =
   "h-8 rounded-lg border border-input bg-card px-2 text-xs font-semibold outline-none focus:border-primary/50 disabled:opacity-60";
 
-type Vista = "tickets" | "ficha" | "guias" | "respuestas" | "incidentes" | "tareas" | "sistema" | "conexiones";
+type Vista = "tickets" | "ficha" | "guias" | "respuestas" | "incidentes" | "tareas" | "sistema" | "conexiones" | "manual";
 
 function SupportPage() {
   const { data: tickets } = useColeccion("ticketsSoporte");
@@ -158,6 +159,7 @@ function SupportPage() {
             label: problemas ? "Estado del sistema ⚠" : "Estado del sistema",
             ...(problemas ? { cantidad: problemas } : {}),
           },
+          { id: "manual", label: "Manual del equipo" },
           // Solo el Dueño: certificado de ARCA y app de Meta (WhatsApp)
           ...(accesoTotal(role) ? [{ id: "conexiones" as const, label: "Conexiones" }] : []),
         ]}
@@ -179,6 +181,8 @@ function SupportPage() {
         <EstadoDelSistema />
       ) : vista === "conexiones" && accesoTotal(role) ? (
         <ConexionesPanel />
+      ) : vista === "manual" ? (
+        <ManualSoporte />
       ) : vista === "incidentes" ? (
         <Incidentes />
       ) : (

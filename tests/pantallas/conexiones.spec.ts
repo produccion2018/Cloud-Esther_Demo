@@ -268,3 +268,42 @@ test("el Dueño carga el certificado de ARCA y la app de Meta desde Soporte › 
   );
   expect(errores).toEqual([]);
 });
+
+test("el manual del equipo de soporte se abre, se busca y muestra los casos comunes", async ({
+  page,
+}) => {
+  const errores = juntarErrores(page);
+  await servidorFalso(page);
+  await page.route("http://api.test/admin/sistema**", (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        new URL(route.request().url()).pathname === "/admin/sistema"
+          ? { revisado: new Date().toISOString(), general: "ok", chequeos: [] }
+          : [],
+      ),
+    }),
+  );
+  await page.goto("/admin/login");
+  await esperarLista(page, "#email");
+  await page.locator("#email").fill(ADMIN.email);
+  await page.locator("#clave").fill(CLAVE_BUENA);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.locator("#codigo").fill(CODIGO_2FA);
+  await page.getByRole("button", { name: "Entrar al panel" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto("/admin/soporte");
+  await page.getByRole("tab", { name: "Manual del equipo" }).click();
+  await expect(page.getByText("Manual del equipo de soporte")).toBeVisible();
+  await expect(page.getByText("1. Para qué está soporte técnico")).toBeVisible();
+  await page.getByRole("button", { name: /3\. Cómo atender un ticket/ }).click();
+  await expect(page.getByText("Abrí la «Ficha de clínica»", { exact: false })).toBeVisible();
+  await page.getByLabel("Buscar en el manual").fill("whatsapp");
+  await expect(page.getByText("WhatsApp no manda los recordatorios")).toBeVisible();
+  await expect(page.getByText("2. Tu rutina del día")).toHaveCount(0);
+  await page.getByLabel("Buscar en el manual").fill("algo que no existe");
+  await expect(page.getByText(/No hay nada en el manual/)).toBeVisible();
+  await page.getByLabel("Buscar en el manual").fill("");
+  expect(errores).toEqual([]);
+});

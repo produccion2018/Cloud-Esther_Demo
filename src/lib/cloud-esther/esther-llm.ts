@@ -22,6 +22,77 @@ const SISTEMA =
   "si un dato no está en el CONTEXTO, decí con naturalidad que no lo tenés a mano y sugerí en qué módulo verlo; " +
   "NUNCA inventes datos, cifras ni nombres. No hables de modelos de IA, proveedores ni de cómo estás hecha.";
 
+/* ── Modelo de IA que sigue andando aunque el proveedor retire el configurado ──
+   Los proveedores gratis (Groq, Gemini…) dan de baja modelos cada tanto y responden «modelo no
+   existe». Cuando pasa, se pide la lista de modelos de ESE proveedor, se elige uno que sirva
+   (de una lista de preferidos) y se reintenta. El elegido queda guardado mientras viva el servidor. */
+const PREFERIDOS = [
+  "gpt-4o-mini",
+  "llama-3.3-70b-versatile",
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "llama-3.1-8b-instant",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+];
+const modeloElegido = new Map<string, string>();
+
+async function otroModelo(url: string, key: string, fallido: string): Promise<string | null> {
+  try {
+    const r = await fetch(url.replace(/\/chat\/completions\/?$/, "/models"), {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { data?: { id?: string }[] };
+    const ids = (j.data ?? []).map((m) => String(m.id ?? "")).filter((id) => id && id !== fallido);
+    const sirve = ids.filter((id) => !/whisper|tts|embed|guard|vision|audio|image|moderation|transcri|speech|realtime|search|preview/i.test(id));
+    const corto = (id: string) => id.replace(/^models\//, "");
+    for (const p of PREFERIDOS) {
+      const m = sirve.find((id) => corto(id) === p);
+      if (m) return m;
+    }
+    return sirve.find((id) => /llama|gemini|gpt|mistral|qwen/i.test(id)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pide una respuesta de chat al proveedor (API estilo OpenAI). Si el modelo ya no existe, busca
+ *  otro del mismo proveedor y reintenta una vez. Devuelve el texto o null. */
+export async function chatProveedor(
+  url: string,
+  key: string,
+  modelo: string,
+  cuerpo: { messages: { role: string; content: string }[]; max_tokens: number; temperature: number },
+  ms: number,
+): Promise<{ texto: string | null; status: number }> {
+  let usar = modeloElegido.get(`${url}|${modelo}`) ?? modelo;
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: usar, ...cuerpo }),
+      signal: AbortSignal.timeout(ms),
+    });
+    if (r.ok) {
+      const j = (await r.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const t = j.choices?.[0]?.message?.content;
+      return { texto: typeof t === "string" && t.trim() ? t.trim() : null, status: 200 };
+    }
+    const error = await r.text().catch(() => "");
+    const modeloMalo = r.status === 404 || (r.status === 400 && /model/i.test(error));
+    if (intento > 0 || !modeloMalo) return { texto: null, status: r.status };
+    const otro = await otroModelo(url, key, usar);
+    if (!otro) return { texto: null, status: r.status };
+    console.warn(`IA: el modelo «${usar}» ya no está disponible; se usa «${otro}».`);
+    modeloElegido.set(`${url}|${modelo}`, otro);
+    usar = otro;
+  }
+  return { texto: null, status: 0 };
+}
+
 const preguntarIAVercel = createServerFn({ method: "POST" })
   .inputValidator((d: EntradaIA) => d)
   .handler(async ({ data }): Promise<{ text: string } | null> => {
@@ -34,16 +105,11 @@ const preguntarIAVercel = createServerFn({ method: "POST" })
     const model = process.env["ESTHER_IA_MODEL"] ?? "gpt-4o-mini";
 
     try {
-      const ctrl = new AbortController();
-      const timeout = setTimeout(() => ctrl.abort(), 12000);
-      const r = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model,
+      const { texto } = await chatProveedor(
+        url,
+        key,
+        model,
+        {
           max_tokens: 400,
           temperature: 0.3,
           messages: [
@@ -55,16 +121,10 @@ const preguntarIAVercel = createServerFn({ method: "POST" })
                 `CONTEXTO (datos reales de la clínica; usá SOLO esto, no inventes):\n${data.contexto}`,
             },
           ],
-        }),
-        signal: ctrl.signal,
-      });
-      clearTimeout(timeout);
-      if (!r.ok) return null;
-      const j = (await r.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const text = j?.choices?.[0]?.message?.content?.trim();
-      return text ? { text } : null;
+        },
+        12_000,
+      );
+      return texto ? { text: texto } : null;
     } catch {
       return null; // cualquier error: respaldo al motor interno
     }
@@ -159,23 +219,21 @@ export const notaClinicaIA = createServerFn({ method: "POST" })
       "Usá SOLO lo que dijo: no inventes diagnósticos, piezas, materiales ni indicaciones. Si un campo no se mencionó, dejalo vacío. " +
       'Respondé SOLO un JSON con estas claves de texto: {"motivoConsulta":"","diagnostico":"","procedimiento":"","evolucion":"","indicaciones":"","observaciones":""}';
     try {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model,
+      const { texto } = await chatProveedor(
+        url,
+        key,
+        model,
+        {
           max_tokens: 600,
           temperature: 0.1,
           messages: [
             { role: "system", content: sistema },
             { role: "user", content: data.texto },
           ],
-        }),
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!r.ok) return null;
-      const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-      const crudo = j?.choices?.[0]?.message?.content ?? "";
+        },
+        20_000,
+      );
+      const crudo = texto ?? "";
       const json = crudo.slice(crudo.indexOf("{"), crudo.lastIndexOf("}") + 1);
       const o = JSON.parse(json) as Record<string, unknown>;
       const nota = Object.fromEntries(

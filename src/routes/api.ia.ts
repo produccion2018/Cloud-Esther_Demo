@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { KeyObject } from "node:crypto";
+import { chatProveedor } from "@/lib/cloud-esther/esther-llm";
 
 /* Ubicación: src/routes/api.ia.ts
    PUENTE DE IA (solo servidor, en Vercel): el servidor de Cloud Esther (Render/Hostinger) le pide
@@ -98,21 +99,19 @@ export const Route = createFileRoute("/api/ia")({
         }
         if (p.tipo === "chat" && Array.isArray(p.mensajes)) {
           try {
-            const r = await fetch(prov.chatUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${prov.key}` },
-              body: JSON.stringify({
-                model: prov.modelo,
+            const r = await chatProveedor(
+              prov.chatUrl,
+              prov.key,
+              prov.modelo,
+              {
                 messages: p.mensajes.slice(-30).map((m) => ({ role: m.role, content: String(m.content).slice(0, 12_000) })),
                 max_tokens: Math.min(800, p.maxTokens ?? 350),
                 temperature: p.temperatura ?? 0.4,
-              }),
-              signal: AbortSignal.timeout(22_000),
-            });
-            if (!r.ok) return json({ texto: null, motivo: `proveedor-${r.status}` });
-            const d = (await r.json()) as { choices?: { message?: { content?: unknown } }[] };
-            const texto = d.choices?.[0]?.message?.content;
-            return json({ texto: typeof texto === "string" ? texto.trim() : null });
+              },
+              22_000,
+            );
+            if (r.status !== 200) return json({ texto: null, motivo: `proveedor-${r.status}` });
+            return json({ texto: r.texto });
           } catch {
             return json({ texto: null, motivo: "error" });
           }

@@ -112,6 +112,7 @@ import type {
    GET    /admin/sistema[?nuevo=1]                                   → EstadoSistema (permiso Soporte)
    GET    /admin/sistema/respaldos                                   → Respaldo[]
    POST   /admin/sistema/respaldos       { fecha, donde, nota }      → Respaldo
+   POST   /admin/sistema/respaldos/ahora                             → respaldo completo ya
    GET    /admin/avisos-clinicas                                     → AvisoClinica[] (Atención/Soporte/Marketing)
    POST   /admin/avisos-clinicas         NuevoAvisoClinica           → AvisoClinica
    PATCH  /admin/avisos-clinicas/:id     { activo }                  → AvisoClinica
@@ -783,6 +784,12 @@ export async function obtenerRespaldos(): Promise<Respaldo[]> {
 export async function anotarRespaldo(r: { fecha: string; donde: string; nota: string }): Promise<Respaldo> {
   if (!CON_BACKEND) throw new ErrorApi("Los respaldos se anotan con el servidor conectado.");
   return http("POST", "/admin/sistema/respaldos", r);
+}
+
+/** Hace ya un respaldo completo de la base (cifrado, en Cloudinary) y lo comprueba. */
+export async function respaldarAhora(_: void): Promise<{ carpeta: string; partes: number; bytes: number; filas: number; tablas: number; borrados: number }> {
+  if (!CON_BACKEND) throw new ErrorApi("Los respaldos se hacen con el servidor conectado.");
+  return http("POST", "/admin/sistema/respaldos/ahora", {});
 }
 
 /* ───────────── Avisos a las clínicas ───────────── */

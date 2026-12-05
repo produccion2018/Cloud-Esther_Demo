@@ -50,6 +50,7 @@ import {
   CON_BACKEND,
   anotarRespaldo,
   guardarEn,
+  respaldarAhora,
   nuevoIdLocal,
   nuevoNumero,
   obtenerEstadoSistema,
@@ -925,6 +926,7 @@ const NOMBRE_DATO: Record<string, string> = {
   ultimoAnotado: "Último anotado",
   donde: "Dónde",
   archivoContinuo: "Archivo continuo",
+  automatico: "Respaldo automático",
 };
 const esFecha = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v);
 
@@ -1045,6 +1047,7 @@ function Respaldos({ abierto, onAbrir }: { abierto: boolean; onAbrir: (v: boolea
   const [f, setF] = useState({ fecha: ahoraLocal(), donde: "", nota: "" });
   const [error, setError] = useState<string | null>(null);
   const anotarR = useAccion(anotarRespaldo, ["respaldos", "estadoSistema"], "Respaldo anotado");
+  const ahoraR = useAccion(respaldarAhora, ["respaldos", "estadoSistema"], "Respaldo hecho y comprobado");
   const guardar = () => {
     setError(null);
     if (!f.fecha) return setError("Poné la fecha del respaldo.");
@@ -1064,11 +1067,17 @@ function Respaldos({ abierto, onAbrir }: { abierto: boolean; onAbrir: (v: boolea
   return (
     <Seccion
       titulo="Respaldos de la base"
-      descripcion="Anotá cada respaldo que hagas o verifiques (por ejemplo, el diario del proveedor de la base). Si el último tiene más de 7 días, el estado avisa."
+      descripcion="Todos los días a las 3 de la mañana se guarda una copia completa y cifrada de la base (se conservan 30 días y una por mes durante un año). También podés hacer una ahora o anotar un respaldo hecho por fuera."
       acciones={
-        <Button size="sm" onClick={() => onAbrir(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> Anotar respaldo
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={ahoraR.isPending} onClick={() => ahoraR.mutate()}>
+            <RefreshCw className={`mr-1.5 h-4 w-4 ${ahoraR.isPending ? "animate-spin" : ""}`} />
+            {ahoraR.isPending ? "Respaldando…" : "Respaldar ahora"}
+          </Button>
+          <Button size="sm" onClick={() => onAbrir(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> Anotar respaldo
+          </Button>
+        </div>
       }
     >
       {isLoading ? (

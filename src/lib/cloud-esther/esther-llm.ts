@@ -73,7 +73,13 @@ export async function chatProveedor(
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: usar, ...cuerpo }),
+      // Los modelos que «piensan» antes de responder (gpt-oss, gemini-2.5…) gastan tokens
+      // pensando: se les pide pensar poco y se les da margen para que la respuesta no salga vacía
+      body: JSON.stringify(
+        /gpt-oss|gemini-2\.5|o\d-mini/i.test(usar)
+          ? { model: usar, ...cuerpo, max_tokens: Math.max(cuerpo.max_tokens, 600), reasoning_effort: "low" }
+          : { model: usar, ...cuerpo },
+      ),
       signal: AbortSignal.timeout(ms),
     });
     if (r.ok) {

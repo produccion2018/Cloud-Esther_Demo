@@ -193,3 +193,108 @@ export function abrirAvisoAusenciaWhatsApp(
     });
   return true;
 }
+
+/* ───── «Conectar WhatsApp»: registro integrado de Meta (Embedded Signup) ─────
+   Abre la ventana oficial de Meta: la clínica entra con su Facebook, crea o elige su cuenta de
+   WhatsApp Business y su número. Meta devuelve a esta pantalla un código y los identificadores, y
+   el servidor de Cloud Esther termina la conexión. La clínica no copia llaves ni tokens. */
+
+type RespuestaFB = { authResponse?: { code?: string } | null };
+type FBSdk = {
+  init: (o: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }) => void;
+  login: (cb: (r: RespuestaFB) => void, o: Record<string, unknown>) => void;
+};
+let sdk: Promise<FBSdk> | null = null;
+
+function cargarSdkMeta(appId: string): Promise<FBSdk> {
+  if (sdk) return sdk;
+  sdk = new Promise<FBSdk>((resolve, reject) => {
+    const w = window as unknown as { FB?: FBSdk; fbAsyncInit?: () => void };
+    const iniciar = () => {
+      w.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version: "v21.0" });
+      resolve(w.FB!);
+    };
+    if (w.FB) return iniciar();
+    w.fbAsyncInit = iniciar;
+    const s = document.createElement("script");
+    s.src = "https://connect.facebook.net/es_LA/sdk.js";
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    s.onerror = () => {
+      sdk = null;
+      reject(new Error("No se pudo abrir Meta. Revisá tu conexión (o un bloqueador de anuncios) y probá de nuevo."));
+    };
+    document.body.appendChild(s);
+  });
+  return sdk;
+}
+
+export async function conectarWhatsappConMeta(appId: string, configId: string): Promise<{ code: string; phoneId: string; wabaId: string }> {
+  const FB = await cargarSdkMeta(appId);
+  return new Promise((resolve, reject) => {
+    let code: string | null = null;
+    let ids: { phoneId: string; wabaId: string } | null = null;
+    let espera: ReturnType<typeof setTimeout> | null = null;
+    const fin = () => {
+      window.removeEventListener("message", alMensaje);
+      if (espera) clearTimeout(espera);
+    };
+    const listo = () => {
+      if (code && ids) {
+        fin();
+        resolve({ code, ...ids });
+      }
+    };
+    function alMensaje(ev: MessageEvent) {
+      let host = "";
+      try {
+        host = new URL(ev.origin).hostname;
+      } catch {
+        return;
+      }
+      if (!/(^|\.)facebook\.com$/.test(host)) return;
+      let d: { type?: string; event?: string; data?: { phone_number_id?: string; waba_id?: string; error_message?: string } } | null = null;
+      try {
+        d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      } catch {
+        return;
+      }
+      if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
+      if (d.event === "CANCEL") {
+        fin();
+        reject(new Error("Se cerró la ventana de Meta antes de terminar. Podés volver a intentarlo cuando quieras."));
+      } else if (d.event === "ERROR") {
+        fin();
+        reject(new Error(`Meta: ${d.data?.error_message ?? "no se pudo terminar la conexión"}`));
+      } else if (d.data?.phone_number_id && d.data.waba_id) {
+        ids = { phoneId: d.data.phone_number_id, wabaId: d.data.waba_id };
+        listo();
+      }
+    }
+    window.addEventListener("message", alMensaje);
+    FB.login(
+      (r) => {
+        if (!r.authResponse?.code) {
+          fin();
+          reject(new Error("Se cerró la ventana de Meta sin terminar la conexión."));
+          return;
+        }
+        code = r.authResponse.code;
+        listo();
+        // El número elegido llega por un mensaje aparte: se le da un momento
+        espera = setTimeout(() => {
+          if (!ids) {
+            fin();
+            reject(new Error("Meta no devolvió el número elegido. Probá de nuevo."));
+          }
+        }, 8000);
+      },
+      {
+        config_id: configId,
+        response_type: "code",
+        override_default_response_type: true,
+        extras: { setup: {}, featureType: "", sessionInfoVersion: "3" },
+      },
+    );
+  });
+}

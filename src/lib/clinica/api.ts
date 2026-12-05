@@ -623,6 +623,8 @@ export type EstadoAutomatizaciones = {
     idioma: string;
     webhook: string;
     verifyToken: string;
+    /** Botón «Conectar WhatsApp» (registro integrado de Meta): está si Cloud Esther ya tiene su app de Meta. */
+    registroIntegrado?: { appId: string; configId: string } | null;
   };
   n8n: { eventosUrl: string; webhookAcciones: string; secreto: string };
   agente: { activo: boolean };
@@ -668,6 +670,9 @@ export const guardarConexionAutomatizaciones = (
 ) => http<EstadoAutomatizaciones>(slug, "PUT", "/automatizaciones/conexion", d);
 export const probarWhatsappBusiness = (slug: string, telefono: string) =>
   http<{ ok: true }>(slug, "POST", "/automatizaciones/probar-whatsapp", { telefono });
+/** «Conectar WhatsApp»: lo que devolvió la ventana de Meta → el servidor termina la conexión. */
+export const registrarWhatsappMeta = (slug: string, d: { code: string; phoneId: string; wabaId: string }) =>
+  http<EstadoAutomatizaciones & { plantillaCreada?: boolean }>(slug, "POST", "/automatizaciones/whatsapp/registro", d);
 export const probarN8n = (slug: string) => http<{ ok: true }>(slug, "POST", "/automatizaciones/probar-n8n");
 export const renovarSecretoAutomatizaciones = (slug: string) =>
   http<EstadoAutomatizaciones>(slug, "POST", "/automatizaciones/secreto");

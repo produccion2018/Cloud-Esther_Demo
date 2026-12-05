@@ -6,6 +6,7 @@ import { BTN_PRIMARIO, BTN_SECUNDARIO, Field, INPUT } from "@/components/cloud-e
 import {
   guardarConexionAutomatizaciones,
   probarN8n,
+  registrarWhatsappMeta,
   probarWhatsappBusiness,
   renovarSecretoAutomatizaciones,
 } from "@/lib/clinica/api";
@@ -13,6 +14,7 @@ import { ponerEstadoAutomatizaciones, recargarEstadoAutomatizaciones, useEstadoA
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
 import type { EstadoAutomatizaciones } from "@/lib/clinica/api";
 import { storeAgenteIA } from "@/lib/cloud-esther/agente-ia-store";
+import { conectarWhatsappConMeta } from "@/lib/clinica/whatsapp";
 
 /* Ubicación: src/components/cloud-esther/automatizaciones/ConexionReal.tsx
    CONEXIÓN DE VERDAD (clínica real), solo el Administrador:
@@ -83,6 +85,7 @@ const DEMO_INICIAL: EstadoAutomatizaciones = {
     idioma: "es",
     webhook: "https://api.cloudesther.com/webhooks/whatsapp/tu-clinica",
     verifyToken: "demo-token-de-verificacion",
+    registroIntegrado: { appId: "demo", configId: "demo" },
   },
   n8n: {
     eventosUrl: "",
@@ -141,6 +144,91 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
     }
   };
 
+
+  // Botón «Conectar WhatsApp» (registro integrado de Meta) y conexión manual (avanzado)
+  const registro = est.whatsapp.registroIntegrado ?? null;
+  const conectadoPorBoton = !!registro && est.whatsapp.conectado && !est.whatsapp.appSecret;
+  const camposManual = (
+    <>
+    <p className="mb-3 text-[12.5px] text-muted-foreground">
+      Con WhatsApp Business conectado, las automatizaciones y los recordatorios salen solos desde el número de tu clínica, y el
+      Agente IA responde los mensajes que llegan. Los datos los sacás de tu app en <b>developers.facebook.com</b> › WhatsApp ›
+      Configuración de la API.
+    </p>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Field label="Identificador del número (Phone number ID)">
+        <input className={INPUT} inputMode="numeric" value={wa.phoneId} onChange={(e) => setWa({ ...wa, phoneId: e.target.value.replace(/\D/g, "") })} placeholder="Ej.: 109876543210987" />
+      </Field>
+      <Field label="Token de acceso (permanente)">
+        <input className={INPUT} type="password" value={wa.token} onChange={(e) => setWa({ ...wa, token: e.target.value.trim() })} placeholder={est.whatsapp.token || "EAAG…"} autoComplete="off" />
+      </Field>
+      <Field label="App Secret (para recibir mensajes)">
+        <input className={INPUT} type="password" value={wa.appSecret} onChange={(e) => setWa({ ...wa, appSecret: e.target.value.trim() })} placeholder={est.whatsapp.appSecret || "Configuración › Básica › Clave secreta"} autoComplete="off" />
+      </Field>
+      <div className="grid grid-cols-[1fr_90px] gap-2">
+        <Field label="Plantilla aprobada (opcional)">
+          <input className={INPUT} value={wa.plantilla} onChange={(e) => setWa({ ...wa, plantilla: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })} placeholder="aviso_clinica" />
+        </Field>
+        <Field label="Idioma">
+          <input className={INPUT} value={wa.idioma} onChange={(e) => setWa({ ...wa, idioma: e.target.value.trim() })} placeholder="es" />
+        </Field>
+      </div>
+    </div>
+    <p className="mt-2 text-[11.5px] text-muted-foreground">
+      Regla de Meta: para escribirle primero a un paciente (recordatorios, seguimientos) hace falta una <b>plantilla aprobada</b>{" "}
+      con una variable en el cuerpo (ej.: «Hola, te escribimos de la clínica: {"{{1}}"}»). Si el paciente escribió en las últimas
+      24 h, se le responde con texto libre.
+    </p>
+    </>
+  );
+  const botonGuardar = (
+    <button
+      type="button"
+      className={BTN_PRIMARIO}
+      disabled={!!ocupado || !est.habilitado}
+      onClick={() =>
+        void hacer("wa", async () => {
+          if (demo) {
+            if (!wa.phoneId || !wa.token) throw new Error("Completá el identificador del número y el token (en la demo, cualquier valor sirve).");
+            await new Promise((r) => setTimeout(r, 700));
+            setEstDemo((x) => ({
+              ...x,
+              whatsapp: { ...x.whatsapp, conectado: true, phoneId: wa.phoneId, numero: "+54 9 11 5555-0000 · Tu clínica", token: `••••${wa.token.slice(-4)}`, appSecret: wa.appSecret ? `••••${wa.appSecret.slice(-4)}` : "", plantilla: wa.plantilla, idioma: wa.idioma },
+            }));
+            setWa((w) => ({ ...w, token: "", appSecret: "" }));
+            onToast("Listo. En tu clínica, Meta verifica tus llaves en este momento y los mensajes salen desde el número de tu clínica.");
+            return;
+          }
+          const e = await guardarConexionAutomatizaciones(real!.slug, {
+            whatsapp: { phoneId: wa.phoneId, ...(wa.token ? { token: wa.token } : {}), ...(wa.appSecret ? { appSecret: wa.appSecret } : {}), plantilla: wa.plantilla, idioma: wa.idioma },
+          });
+          ponerEstadoAutomatizaciones(e);
+          setWa((w) => ({ ...w, token: "", appSecret: "" }));
+          onToast("WhatsApp Business conectado: Meta confirmó las llaves");
+        })
+      }
+    >
+      {ocupado === "wa" ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />} Guardar y probar con Meta
+    </button>
+  );
+  const botonDesconectar = est.whatsapp.conectado && (
+    <button
+      type="button"
+      className={BTN_SECUNDARIO}
+      disabled={!!ocupado}
+      onClick={() =>
+        window.confirm("¿Desconectar WhatsApp Business? Las automatizaciones dejan de mandar WhatsApp.") &&
+        void hacer("wa-off", async () => {
+          if (demo) setEstDemo((x) => ({ ...x, whatsapp: { ...DEMO_INICIAL.whatsapp } }));
+          else ponerEstadoAutomatizaciones(await guardarConexionAutomatizaciones(real!.slug, { whatsapp: { phoneId: "", plantilla: "", idioma: "es", desconectar: true } }));
+          onToast("WhatsApp Business desconectado");
+        })
+      }
+    >
+      <Unplug className="size-4" /> Desconectar
+    </button>
+  );
+
   return (
     <div className="space-y-4">
       {demo && (
@@ -172,82 +260,71 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
         titulo="WhatsApp Business (API oficial de Meta)"
         estado={<Estado ok={est.whatsapp.conectado} si={`Conectado ${est.whatsapp.numero ? `· ${est.whatsapp.numero}` : ""}`} no="Sin conectar" />}
       >
-        <p className="mb-3 text-[12.5px] text-muted-foreground">
-          Con WhatsApp Business conectado, las automatizaciones y los recordatorios salen solos desde el número de tu clínica, y el
-          Agente IA responde los mensajes que llegan. Los datos los sacás de tu app en <b>developers.facebook.com</b> › WhatsApp ›
-          Configuración de la API.
-        </p>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Identificador del número (Phone number ID)">
-            <input className={INPUT} inputMode="numeric" value={wa.phoneId} onChange={(e) => setWa({ ...wa, phoneId: e.target.value.replace(/\D/g, "") })} placeholder="Ej.: 109876543210987" />
-          </Field>
-          <Field label="Token de acceso (permanente)">
-            <input className={INPUT} type="password" value={wa.token} onChange={(e) => setWa({ ...wa, token: e.target.value.trim() })} placeholder={est.whatsapp.token || "EAAG…"} autoComplete="off" />
-          </Field>
-          <Field label="App Secret (para recibir mensajes)">
-            <input className={INPUT} type="password" value={wa.appSecret} onChange={(e) => setWa({ ...wa, appSecret: e.target.value.trim() })} placeholder={est.whatsapp.appSecret || "Configuración › Básica › Clave secreta"} autoComplete="off" />
-          </Field>
-          <div className="grid grid-cols-[1fr_90px] gap-2">
-            <Field label="Plantilla aprobada (opcional)">
-              <input className={INPUT} value={wa.plantilla} onChange={(e) => setWa({ ...wa, plantilla: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })} placeholder="aviso_clinica" />
-            </Field>
-            <Field label="Idioma">
-              <input className={INPUT} value={wa.idioma} onChange={(e) => setWa({ ...wa, idioma: e.target.value.trim() })} placeholder="es" />
-            </Field>
-          </div>
-        </div>
-        <p className="mt-2 text-[11.5px] text-muted-foreground">
-          Regla de Meta: para escribirle primero a un paciente (recordatorios, seguimientos) hace falta una <b>plantilla aprobada</b>{" "}
-          con una variable en el cuerpo (ej.: «Hola, te escribimos de la clínica: {"{{1}}"}»). Si el paciente escribió en las últimas
-          24 h, se le responde con texto libre.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={BTN_PRIMARIO}
-            disabled={!!ocupado || !est.habilitado}
-            onClick={() =>
-              void hacer("wa", async () => {
-                if (demo) {
-                  if (!wa.phoneId || !wa.token) throw new Error("Completá el identificador del número y el token (en la demo, cualquier valor sirve).");
-                  await new Promise((r) => setTimeout(r, 700));
-                  setEstDemo((x) => ({
-                    ...x,
-                    whatsapp: { ...x.whatsapp, conectado: true, phoneId: wa.phoneId, numero: "+54 9 11 5555-0000 · Tu clínica", token: `••••${wa.token.slice(-4)}`, appSecret: wa.appSecret ? `••••${wa.appSecret.slice(-4)}` : "", plantilla: wa.plantilla, idioma: wa.idioma },
-                  }));
-                  setWa((w) => ({ ...w, token: "", appSecret: "" }));
-                  onToast("Listo. En tu clínica, Meta verifica tus llaves en este momento y los mensajes salen desde el número de tu clínica.");
-                  return;
-                }
-                const e = await guardarConexionAutomatizaciones(real!.slug, {
-                  whatsapp: { phoneId: wa.phoneId, ...(wa.token ? { token: wa.token } : {}), ...(wa.appSecret ? { appSecret: wa.appSecret } : {}), plantilla: wa.plantilla, idioma: wa.idioma },
-                });
-                ponerEstadoAutomatizaciones(e);
-                setWa((w) => ({ ...w, token: "", appSecret: "" }));
-                onToast("WhatsApp Business conectado: Meta confirmó las llaves");
-              })
-            }
-          >
-            {ocupado === "wa" ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />} Guardar y probar con Meta
-          </button>
-          {est.whatsapp.conectado && (
-            <button
-              type="button"
-              className={BTN_SECUNDARIO}
-              disabled={!!ocupado}
-              onClick={() =>
-                window.confirm("¿Desconectar WhatsApp Business? Las automatizaciones dejan de mandar WhatsApp.") &&
-                void hacer("wa-off", async () => {
-                  if (demo) setEstDemo((x) => ({ ...x, whatsapp: { ...DEMO_INICIAL.whatsapp } }));
-                  else ponerEstadoAutomatizaciones(await guardarConexionAutomatizaciones(real!.slug, { whatsapp: { phoneId: "", plantilla: "", idioma: "es", desconectar: true } }));
-                  onToast("WhatsApp Business desconectado");
-                })
-              }
-            >
-              <Unplug className="size-4" /> Desconectar
-            </button>
-          )}
-        </div>
+        {registro ? (
+          <>
+            {est.whatsapp.conectado ? (
+              conectadoPorBoton && (
+                <p className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 text-[12.5px] text-emerald-900">
+                  Tu WhatsApp quedó conectado con Meta: los recordatorios y el Agente IA salen desde el número de tu clínica.
+                  {est.whatsapp.plantilla === "aviso_clinica" &&
+                    " Meta revisa la plantilla de avisos (suele tardar unos minutos); mientras tanto, a quien te escribió en las últimas 24 h ya se le responde."}
+                </p>
+              )
+            ) : (
+              <div className="mb-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p className="text-sm font-semibold text-foreground">Conectá el WhatsApp de tu clínica en 2 minutos</p>
+                <p className="mt-1 text-[12.5px] text-muted-foreground">
+                  Tocá el botón, entrá con tu Facebook y elegí el número de la clínica. Del resto nos ocupamos nosotros: los
+                  recordatorios y el Agente IA quedan listos. Meta te cobra directamente los mensajes que manda tu clínica.
+                </p>
+                <button
+                  type="button"
+                  className={`${BTN_PRIMARIO} mt-3`}
+                  disabled={!!ocupado || !est.habilitado}
+                  onClick={() =>
+                    void hacer("wa-meta", async () => {
+                      if (demo) {
+                        await new Promise((r) => setTimeout(r, 900));
+                        setEstDemo((x) => ({
+                          ...x,
+                          whatsapp: { ...x.whatsapp, conectado: true, phoneId: "109876543210987", numero: "+54 9 11 5555-0000 · Tu clínica", token: "••••demo", appSecret: "", plantilla: "aviso_clinica" },
+                        }));
+                        onToast("Listo. En tu clínica se abre la ventana oficial de Meta, elegís el número y queda conectado.");
+                        return;
+                      }
+                      const datos = await conectarWhatsappConMeta(registro.appId, registro.configId);
+                      ponerEstadoAutomatizaciones(await registrarWhatsappMeta(real!.slug, datos));
+                      onToast("¡Listo! WhatsApp quedó conectado");
+                    })
+                  }
+                >
+                  {ocupado === "wa-meta" ? <Loader2 className="size-4 animate-spin" /> : <IconoWhatsApp className="size-4" />} Conectar WhatsApp
+                </button>
+                <p className="mt-2 text-[11.5px] text-muted-foreground">
+                  El número no puede estar usándose en la app común de WhatsApp del celular (si lo está, Meta te ofrece pasarlo).
+                </p>
+              </div>
+            )}
+            <details className="mt-1 rounded-2xl border border-primary/10 p-3">
+              <summary className="cursor-pointer text-[12.5px] font-semibold text-muted-foreground">
+                Conexión manual (avanzado: con tu propia app de Meta)
+              </summary>
+              <div className="mt-3">
+                {camposManual}
+                <div className="mt-3 flex flex-wrap gap-2">{botonGuardar}</div>
+              </div>
+            </details>
+            {botonDesconectar && <div className="mt-3 flex flex-wrap gap-2">{botonDesconectar}</div>}
+          </>
+        ) : (
+          <>
+            {camposManual}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {botonGuardar}
+              {botonDesconectar}
+            </div>
+          </>
+        )}
 
         {est.whatsapp.conectado && (
           <div className="mt-4 grid gap-3 border-t border-primary/10 pt-4 md:grid-cols-2">
@@ -286,12 +363,14 @@ export function ConexionReal({ onToast, basico = false }: { onToast: (m: string)
                 </button>
               </div>
             </div>
+            {!conectadoPorBoton && (
             <div className="space-y-2">
               <p className="text-[12px] font-semibold">Para recibir mensajes (Agente IA): en Meta › WhatsApp › Configuración › Webhook</p>
               <Copiable valor={est.whatsapp.webhook} etiqueta="URL de devolución de llamada" onToast={onToast} />
               <Copiable valor={est.whatsapp.verifyToken} etiqueta="Token de verificación" onToast={onToast} />
               <p className="text-[11px] text-muted-foreground">Después suscribí el campo «messages».</p>
             </div>
+            )}
           </div>
         )}
       </Tarjeta>

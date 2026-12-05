@@ -792,6 +792,60 @@ export async function respaldarAhora(_: void): Promise<{ carpeta: string; partes
   return http("POST", "/admin/sistema/respaldos/ahora", {});
 }
 
+/* ───────────── Conexiones de Cloud Esther (solo el Dueño): ARCA y Meta ───────────── */
+export type AmbienteArca = "homologacion" | "produccion";
+export type Conexiones = {
+  arca: {
+    datos: {
+      cuit: string;
+      organizacion: string;
+      alias: string;
+      activo: AmbienteArca;
+      ambientes: Record<AmbienteArca, { csr: string | null; generado: string | null; certificado: boolean; vence: string | null; sujeto: string | null }>;
+    } | null;
+    /** De dónde sale el certificado en uso: el panel, las variables de Render o ninguno. */
+    enUso: "panel" | "render" | "ninguno";
+    ambienteEnUso: AmbienteArca | null;
+    cuitEnUso: string | null;
+  };
+  meta: { configurada: boolean; appId: string; configId: string; secreto: string; verifyToken: string; webhookUrl: string };
+};
+const sinServidor = () => {
+  throw new ErrorApi("Las conexiones se configuran con el servidor conectado.");
+};
+export async function verConexiones(): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("GET", "/admin/conexiones");
+}
+export async function guardarDatosArcaCE(d: { cuit: string; organizacion: string; alias: string }): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("PUT", "/admin/conexiones/arca", d);
+}
+export async function generarPedidoArca(d: { ambiente: AmbienteArca }): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("POST", "/admin/conexiones/arca/pedido", d);
+}
+export async function subirCertificadoArca(d: { ambiente: AmbienteArca; certificado: string }): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("POST", "/admin/conexiones/arca/certificado", d);
+}
+export async function cambiarAmbienteArca(d: { ambiente: AmbienteArca }): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("PUT", "/admin/conexiones/arca/activo", d);
+}
+export async function probarArcaCE(_: void): Promise<{ ok: true; paseHasta: string; ambiente: AmbienteArca }> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("POST", "/admin/conexiones/arca/probar", {});
+}
+export async function guardarAppMeta(d: { appId: string; configId: string; appSecret?: string }): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("PUT", "/admin/conexiones/meta", d);
+}
+export async function quitarAppMeta(_: void): Promise<Conexiones> {
+  if (!CON_BACKEND) return sinServidor();
+  return http("DELETE", "/admin/conexiones/meta");
+}
+
 /* ───────────── Avisos a las clínicas ───────────── */
 
 export async function obtenerAvisosClinicas(): Promise<AvisoClinica[]> {

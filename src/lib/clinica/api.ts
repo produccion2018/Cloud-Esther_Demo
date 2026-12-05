@@ -420,6 +420,50 @@ export const verPagosOnline = (slug: string) => http<EstadoPagosOnline>(slug, "G
 export const conectarPagosOnline = (slug: string, token: string) => http<{ ok: true; cuenta: string }>(slug, "PUT", "/pagos-online", { token });
 export const desconectarPagosOnline = (slug: string) => http<{ ok: true }>(slug, "DELETE", "/pagos-online");
 
+/* Factura electrónica en Argentina (ARCA): Cloud Esther pide el CAE a nombre del CUIT de la clínica */
+export type CondicionArca = "responsable_inscripto" | "monotributo" | "exento";
+export type EstadoArca = {
+  /** ¿Cloud Esther tiene su certificado de ARCA cargado? */
+  servicio: boolean;
+  ambiente: "homologacion" | "produccion";
+  /** CUIT al que la clínica le delega el servicio en ARCA */
+  cuitCloudEsther: string | null;
+  emisor: { cuit: string; puntoVenta: number; condicion: CondicionArca; razonSocial: string; verificado: string | null } | null;
+};
+export type ComprobanteArca = {
+  tipo: string;
+  puntoVenta: number;
+  numero: number;
+  fecha: string;
+  cae: string;
+  caeVto: string;
+  total: number;
+  neto: number;
+  exento: number;
+  iva: number;
+  observaciones: string[];
+  ambiente: "homologacion" | "produccion";
+  cuit: string;
+  tipoCbte: number;
+  docTipo: number;
+  docNro: string;
+};
+export type PedidoArca = {
+  tipo: string;
+  items: { descripcion: string; cantidad: number; precio: number; ivaPct: number }[];
+  descuentoPct: number;
+  vencimiento?: string;
+  receptor: { documento: string; condicion: string; nombre: string };
+  asociado?: { tipo: string; puntoVenta: number; numero: number; fecha: string };
+  referencia: string;
+};
+export const verArca = (slug: string) => http<EstadoArca>(slug, "GET", "/fiscal/arca");
+export const guardarDatosArca = (slug: string, datos: { cuit: string; puntoVenta: number; condicion: CondicionArca; razonSocial: string }) =>
+  http<{ ok: true; verificar: boolean }>(slug, "PUT", "/fiscal/arca", datos);
+export const probarArca = (slug: string) =>
+  http<{ ok: boolean; servidores: boolean; mensaje?: string; ultimo?: number; tipo?: string; ambiente?: string }>(slug, "POST", "/fiscal/arca/probar", {});
+export const autorizarArca = (slug: string, pedido: PedidoArca) => http<ComprobanteArca>(slug, "POST", "/fiscal/arca/autorizar", pedido);
+
 /* Calendario del celular: enlace secreto a SUS turnos (o, el Administrador, al de otra persona) */
 const qMiembro = (m?: string) => (m ? `?miembro=${encodeURIComponent(m)}` : "");
 export const verCalendario = (slug: string, miembro?: string) =>

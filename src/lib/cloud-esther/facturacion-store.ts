@@ -233,6 +233,15 @@ export type Comprobante = {
   origen: string; // "Manual", "Presupuesto PR-0011", "Obra social OSDE"…
   asociadaA: string; // id del comprobante que anula (notas de crédito)
   linkPago: string;
+  /** Solo si lo autorizó ARCA de verdad (CAE real). Sin esto, el comprobante es de prueba. */
+  arca?: {
+    ambiente: "homologacion" | "produccion";
+    cuit: string;
+    tipoCbte: number;
+    docTipo: number;
+    docNro: string;
+    total: number;
+  };
 };
 
 export type Prestacion = {

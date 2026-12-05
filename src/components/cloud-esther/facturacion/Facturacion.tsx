@@ -73,6 +73,15 @@ import { DocPaciente } from "@/components/cloud-esther/EtiquetaPais";
 import { useEquipo } from "@/lib/cloud-esther/equipo-store";
 import { useSesion } from "@/lib/cloud-esther/auth-store";
 import { useClinicaReal } from "@/lib/clinica/modo-clinica";
+import {
+  autorizarArca,
+  guardarDatosArca,
+  probarArca,
+  verArca,
+  type CondicionArca,
+  type EstadoArca,
+} from "@/lib/clinica/api";
+import QRCode from "qrcode";
 import { MODULES, availableIn, planLevel, useCloudEsther } from "@/lib/cloud-esther/data";
 import { storeN8n } from "@/lib/cloud-esther/n8n-store";
 import { SUCURSALES, storeAgenda, type Turno } from "@/lib/cloud-esther/agenda-store";
@@ -218,7 +227,8 @@ function useAccionesFact(ctx: Ctx) {
         ]);
       return !!caja;
     },
-    anular(c: Comprobante, motivo: string) {
+    /** `autorizado`: lo que devolvió ARCA (número, CAE…) cuando la nota de crédito es real */
+    anular(c: Comprobante, motivo: string, autorizado?: Partial<Comprobante>) {
       const cfg = storeFacturacion.leer().config;
       const nc: Comprobante = {
         ...c,
@@ -248,6 +258,7 @@ function useAccionesFact(ctx: Ctx) {
         anulada: false,
         asociadaA: c.id,
         linkPago: "",
+        ...autorizado,
       };
       setFacturacion("comprobantes", (prev) => [
         ...prev.map((x) => (x.id === c.id ? { ...x, anulada: true } : x)),
@@ -276,6 +287,78 @@ function useAccionesFact(ctx: Ctx) {
       return link;
     },
   };
+}
+
+/* ───────────── Conexión con ARCA (Argentina) ───────────── */
+
+let arcaCache: { slug: string; estado: EstadoArca } | null = null;
+const oyentesArca = new Set<() => void>();
+/** Estado de la conexión con ARCA de la clínica real (en el demo y fuera de Argentina: null). */
+function useArca() {
+  const real = useClinicaReal();
+  const { config } = storeFacturacion.usar();
+  const aplica = !!real && config.pais === "AR";
+  const [, refrescar] = useState(0);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const o = () => refrescar((n) => n + 1);
+    oyentesArca.add(o);
+    return () => {
+      oyentesArca.delete(o);
+    };
+  }, []);
+  const recargar = () => {
+    if (!real) return Promise.resolve();
+    return verArca(real.slug)
+      .then((e) => {
+        arcaCache = { slug: real.slug, estado: e };
+        setError("");
+        oyentesArca.forEach((f) => f());
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "No se pudo ver la conexión con ARCA."));
+  };
+  useEffect(() => {
+    if (aplica && arcaCache?.slug !== real?.slug) void recargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aplica, real?.slug]);
+  const estado = aplica && arcaCache?.slug === real?.slug ? arcaCache.estado : null;
+  return {
+    aplica,
+    slug: real?.slug ?? "",
+    esAdmin: real?.rol === "admin",
+    estado,
+    error,
+    /** Facturas con CAE real: Cloud Esther tiene su certificado y la clínica probó la conexión */
+    conectado: !!(estado?.servicio && estado.emisor?.verificado),
+    recargar,
+  };
+}
+
+/** QR que ARCA exige en el comprobante impreso (RG 4892): lleva los datos y el CAE. */
+function qrArca(c: Comprobante): string {
+  if (!c.arca) return "";
+  const datos = {
+    ver: 1,
+    fecha: c.fecha,
+    cuit: Number(c.arca.cuit),
+    ptoVta: c.puntoVenta,
+    tipoCmp: c.arca.tipoCbte,
+    nroCmp: c.numero,
+    importe: c.arca.total,
+    moneda: "PES",
+    ctz: 1,
+    tipoDocRec: c.arca.docTipo,
+    nroDocRec: Number(c.arca.docNro) || 0,
+    tipoCodAut: "E",
+    codAut: Number(c.cae),
+  };
+  const url = `https://www.afip.gob.ar/fe/qr/?p=${btoa(JSON.stringify(datos))}`;
+  const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  let rects = "";
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) if (qr.modules.get(x, y)) rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  return `<a href="${url}"><svg viewBox="-2 -2 ${n + 4} ${n + 4}" width="110" height="110" shape-rendering="crispEdges" fill="#000">${rects}</svg></a>`;
 }
 
 function imprimirComprobante(c: Comprobante, cfg: ConfigFiscal) {
@@ -313,8 +396,14 @@ ${c.items.map((i) => `<tr><td>${i.descripcion}</td><td class="r">${i.cantidad}</
 ${t.descuento ? `<tr><td colspan="4" class="r">Descuento ${c.descuentoPct}%</td><td class="r">−${$(t.descuento)}</td></tr>` : ""}
 <tr><td colspan="4" class="r">Neto gravado / exento</td><td class="r">${$(t.neto)}</td></tr><tr><td colspan="4" class="r">IVA</td><td class="r">${$(t.iva)}</td></tr>
 <tr class="tot"><td colspan="4">Total</td><td class="r">${$(t.total)}</td></tr></tbody></table>
-<div style="display:flex;gap:18px;align-items:center;margin-top:18px"><svg viewBox="0 0 21 21" width="96" height="96" shape-rendering="crispEdges" fill="#1f1b2e">${celdas}</svg>
-<div><b>${pf.codigoAutorizacion}:</b> ${c.cae}<br><b>Vto. ${pf.codigoAutorizacion}:</b> ${fecha(c.caeVto)}<br><small>Comprobante autorizado por ${pf.ente}${cfg.conectado ? "" : " (modo de prueba)"}</small><br><small>${cfg.leyenda}</small></div></div>
+<div style="display:flex;gap:18px;align-items:center;margin-top:18px">${c.arca ? qrArca(c) : `<svg viewBox="0 0 21 21" width="96" height="96" shape-rendering="crispEdges" fill="#1f1b2e">${celdas}</svg>`}
+<div>${c.cae ? `<b>${pf.codigoAutorizacion}:</b> ${c.cae}<br><b>Vto. ${pf.codigoAutorizacion}:</b> ${fecha(c.caeVto)}<br>` : ""}<small>${
+    c.arca
+      ? c.arca.ambiente === "produccion"
+        ? `Comprobante autorizado por ${pf.ente}`
+        : `Autorizado en el ambiente de PRUEBAS de ${pf.ente}: sin validez fiscal`
+      : "Comprobante de prueba: sin validez fiscal"
+  }</small><br><small>${cfg.leyenda}</small></div></div>
 ${c.anulada ? `<p style="color:#be123c;font-weight:700">ANULADA</p>` : ""}`,
   );
 }
@@ -1011,6 +1100,7 @@ function Emitir({
   const { miembros } = useEquipo();
   const { aranceles } = storePresupuestos.usar();
   const acc = useAccionesFact(ctx);
+  const arca = useArca();
   const odontologos = miembros
     .filter((m) => m.role === "odontologo" && m.status !== "inactivo")
     .map((m) => `${m.firstName} ${m.lastName}`);
@@ -1082,9 +1172,9 @@ function Emitir({
     )
       return setError("Revisá los ítems: descripción, cantidad y precio.");
     setEnviando(true);
-    window.setTimeout(() => {
+    const armar = (extra: Partial<Comprobante>): Comprobante => {
       const actual = storeFacturacion.leer();
-      const c: Comprobante = {
+      return {
         id: `c-${Date.now()}`,
         tipo,
         clase: /recibo|receipt/i.test(tipo) ? "Recibo" : "Factura",
@@ -1105,7 +1195,10 @@ function Emitir({
         origen: base.origen ?? "Manual",
         asociadaA: "",
         linkPago: "",
+        ...extra,
       };
+    };
+    const guardar = (c: Comprobante, aviso: string) => {
       setFacturacion("comprobantes", (p) => [...p, c]);
       if (base.cargo) setFacturacion("cargosFacturados", (p) => [...p, base.cargo!]);
       let extra = "";
@@ -1114,11 +1207,49 @@ function Emitir({
         extra = conCaja ? " · cobrado y registrado en caja" : " · cobrado";
       }
       setEnviando(false);
-      onListo(
-        `${tipo} ${numeroComprobante(c)} autorizada por ${pf.ente} (${pf.codigoAutorizacion} ${c.cae.slice(0, 14)})${extra}`,
-        c.id,
-      );
-    }, 900);
+      onListo(`${aviso}${extra}`, c.id);
+    };
+    // Clínica conectada con ARCA: el comprobante sale con CAE real (los recibos no van a ARCA)
+    if (arca.conectado && /^Factura [ABC]$/.test(tipo)) {
+      const id = `c-${Date.now()}`;
+      void autorizarArca(arca.slug, {
+        tipo,
+        items,
+        descuentoPct: Number(descuento) || 0,
+        vencimiento: vto,
+        receptor: { documento: cliente.documento, condicion: cliente.condicion, nombre: cliente.nombre.trim() },
+        referencia: id,
+      })
+        .then((r) => {
+          const c = armar({
+            id,
+            puntoVenta: r.puntoVenta,
+            numero: r.numero,
+            fecha: r.fecha,
+            cae: r.cae,
+            caeVto: r.caeVto,
+            arca: { ambiente: r.ambiente, cuit: r.cuit, tipoCbte: r.tipoCbte, docTipo: r.docTipo, docNro: r.docNro, total: r.total },
+          });
+          const prueba = r.ambiente === "produccion" ? "" : " (ambiente de pruebas de ARCA, sin validez fiscal)";
+          guardar(c, `${tipo} ${numeroComprobante(c)} autorizada por ARCA · CAE ${r.cae}${prueba}`);
+        })
+        .catch((e: unknown) => {
+          setEnviando(false);
+          setError(e instanceof Error ? e.message : "ARCA no autorizó el comprobante.");
+        });
+      return;
+    }
+    window.setTimeout(() => {
+      if (arca.conectado) {
+        // Recibo con la clínica conectada a ARCA: no lleva CAE (no se informa a ARCA)
+        const c = armar({ cae: "", caeVto: "" });
+        guardar(c, `${tipo} ${numeroComprobante(c)} registrado (los recibos no se informan a ARCA)`);
+        return;
+      }
+      const c = armar({});
+      // Sin conexión con el ente fiscal: es un comprobante de prueba (no se dice «autorizado»)
+      guardar(c, `${tipo} ${numeroComprobante(c)} registrada como comprobante de prueba (sin validez fiscal)`);
+    }, 400);
   };
   return (
     <form
@@ -1488,6 +1619,7 @@ function Emitir({
 /* ───────────── Detalle ───────────── */
 
 function Detalle({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose: () => void }) {
+  const arca = useArca();
   const est = storeFacturacion.usar();
   const acc = useAccionesFact(ctx);
   const { setActivoId } = usePacientes();
@@ -1705,10 +1837,38 @@ function Detalle({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose: () => vo
           <AnularForm
             onCancel={() => setAnular(false)}
             onAnular={(m) => {
+              // Factura con CAE real: la nota de crédito también la autoriza ARCA (con la factura asociada)
+              if (c.arca) {
+                const letra = c.tipo.split(" ").at(-1) ?? "";
+                return autorizarArca(arca.slug, {
+                  tipo: `Nota de crédito ${letra}`,
+                  items: c.items,
+                  descuentoPct: c.descuentoPct,
+                  receptor: { documento: c.cliente.documento, condicion: c.cliente.condicion, nombre: c.cliente.nombre },
+                  asociado: { tipo: c.tipo, puntoVenta: c.puntoVenta, numero: c.numero, fecha: c.fecha },
+                  referencia: `nc-${c.id}`,
+                }).then((r) => {
+                  const nc = acc.anular(c, m, {
+                    puntoVenta: r.puntoVenta,
+                    numero: r.numero,
+                    fecha: r.fecha,
+                    vencimiento: r.fecha,
+                    cae: r.cae,
+                    caeVto: r.caeVto,
+                    items: c.items,
+                    descuentoPct: c.descuentoPct,
+                    arca: { ambiente: r.ambiente, cuit: r.cuit, tipoCbte: r.tipoCbte, docTipo: r.docTipo, docNro: r.docNro, total: r.total },
+                  });
+                  setAnular(false);
+                  ctx.onToast(`${nc.tipo} ${numeroComprobante(nc)} autorizada por ARCA · CAE ${r.cae}`);
+                  ctx.abrir(nc.id);
+                });
+              }
               const nc = acc.anular(c, m);
               setAnular(false);
-              ctx.onToast(`${nc.tipo} ${numeroComprobante(nc)} emitida`);
+              ctx.onToast(`${nc.tipo} ${numeroComprobante(nc)} registrada como comprobante de prueba (sin validez fiscal)`);
               ctx.abrir(nc.id);
+              return undefined;
             }}
           />
         </M>
@@ -1780,8 +1940,10 @@ function AnularForm({
   onAnular,
 }: {
   onCancel: () => void;
-  onAnular: (m: string) => void;
+  onAnular: (m: string) => void | Promise<unknown>;
 }) {
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
   const motivos = [
     "Error en los datos del cliente",
     "Error en el importe",
@@ -1793,7 +1955,15 @@ function AnularForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onAnular(m);
+        if (enviando) return;
+        setError("");
+        const r = onAnular(m);
+        if (r instanceof Promise) {
+          setEnviando(true);
+          r.catch((err: unknown) => setError(err instanceof Error ? err.message : "ARCA no autorizó la nota de crédito.")).finally(() =>
+            setEnviando(false),
+          );
+        }
       }}
       className="space-y-3"
     >
@@ -1813,7 +1983,10 @@ function AnularForm({
           </button>
         ))}
       </div>
-      <Acciones etiqueta="Emitir nota de crédito" onCancel={onCancel} icon={Ban} />
+      {error && <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
+      <fieldset disabled={enviando}>
+        <Acciones etiqueta={enviando ? "Pidiendo autorización a ARCA…" : "Emitir nota de crédito"} onCancel={onCancel} icon={Ban} />
+      </fieldset>
     </form>
   );
 }
@@ -3066,8 +3239,153 @@ function Reportes({ ctx }: { ctx: Ctx }) {
 
 /* ───────────── Datos fiscales ───────────── */
 
+const CONDICION_ARCA: Partial<Record<CondicionIva, CondicionArca>> = {
+  "Responsable Inscripto": "responsable_inscripto",
+  Monotributista: "monotributo",
+  Exento: "exento",
+};
+const CONDICION_APP: Record<CondicionArca, CondicionIva> = {
+  responsable_inscripto: "Responsable Inscripto",
+  monotributo: "Monotributista",
+  exento: "Exento",
+};
+const conGuiones = (cuit: string) => (cuit.length === 11 ? `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}` : cuit);
+
+/** Conexión real con ARCA (clínicas de Argentina): CUIT, punto de venta, delegación y prueba. */
+function ConexionArca({ ctx, f, onDatos }: { ctx: Ctx; f: ConfigFiscal; onDatos: (c: Partial<ConfigFiscal>) => void }) {
+  const arca = useArca();
+  const e = arca.estado;
+  const [cuit, setCuit] = useState(e?.emisor ? conGuiones(e.emisor.cuit) : f.idFiscal);
+  const [pv, setPv] = useState(String(e?.emisor?.puntoVenta ?? f.puntoVenta));
+  const [cond, setCond] = useState<CondicionArca>(e?.emisor?.condicion ?? CONDICION_ARCA[f.condicion] ?? "responsable_inscripto");
+  const [ocupado, setOcupado] = useState<"" | "guardar" | "probar">("");
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  useEffect(() => {
+    if (!e?.emisor) return;
+    setCuit(conGuiones(e.emisor.cuit));
+    setPv(String(e.emisor.puntoVenta));
+    setCond(e.emisor.condicion);
+  }, [e?.emisor?.cuit, e?.emisor?.puntoVenta, e?.emisor?.condicion]);
+  if (!arca.aplica) return null;
+  const guardar = () => {
+    setOcupado("guardar");
+    setMsg(null);
+    guardarDatosArca(arca.slug, { cuit, puntoVenta: Number(pv) || 0, condicion: cond, razonSocial: f.razonSocial })
+      .then(async () => {
+        onDatos({ idFiscal: conGuiones(cuit.replace(/\D/g, "")), puntoVenta: Number(pv), condicion: CONDICION_APP[cond] });
+        await arca.recargar();
+        setMsg({ ok: true, texto: "Datos guardados. Ahora tocá «Probar conexión»." });
+      })
+      .catch((err: unknown) => setMsg({ ok: false, texto: err instanceof Error ? err.message : "No se pudieron guardar." }))
+      .finally(() => setOcupado(""));
+  };
+  const probar = () => {
+    setOcupado("probar");
+    setMsg(null);
+    probarArca(arca.slug)
+      .then(async (r) => {
+        await arca.recargar();
+        setMsg(
+          r.ok
+            ? { ok: true, texto: `Conexión con ARCA funcionando. Último ${r.tipo} autorizado en ese punto de venta: N.º ${r.ultimo ?? 0}.` }
+            : { ok: false, texto: r.mensaje ?? "ARCA no respondió como se esperaba." },
+        );
+        if (r.ok) ctx.onToast("Conexión con ARCA funcionando");
+      })
+      .catch((err: unknown) => setMsg({ ok: false, texto: err instanceof Error ? err.message : "No se pudo probar la conexión." }))
+      .finally(() => setOcupado(""));
+  };
+  const verificado = e?.emisor?.verificado;
+  const estadoTexto = !e
+    ? arca.error || "Revisando la conexión…"
+    : !e.servicio
+      ? "Todavía no disponible: Cloud Esther está terminando de activar la conexión con ARCA."
+      : !e.emisor
+        ? "Falta cargar el CUIT y el punto de venta."
+        : !verificado
+          ? "Falta probar la conexión."
+          : `Conectada desde el ${fecha(verificado.slice(0, 10))}.`;
+  return (
+    <div className="card-grad space-y-3 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`grid size-10 place-items-center rounded-2xl ${arca.conectado ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+          <ShieldCheck className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">🇦🇷 Factura electrónica con ARCA</p>
+          <p className="text-[12px] text-muted-foreground">{estadoTexto}</p>
+        </div>
+        {e?.servicio && e.ambiente !== "produccion" && (
+          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
+            Ambiente de pruebas de ARCA
+          </span>
+        )}
+      </div>
+      <ol className="space-y-3 text-[13px]">
+        <li>
+          <p className="font-semibold">1. Tus datos ante ARCA</p>
+          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="CUIT de la clínica">
+              <input value={cuit} onChange={(x) => setCuit(x.target.value)} inputMode="numeric" placeholder="30-12345678-9" className={INPUT} disabled={!arca.esAdmin} />
+            </Field>
+            <Field label="Punto de venta (web services)">
+              <input type="number" min={1} value={pv} onChange={(x) => setPv(x.target.value)} className={INPUT} disabled={!arca.esAdmin} />
+            </Field>
+            <Field label="Condición frente al IVA">
+              <Sel
+                value={cond}
+                onChange={(v) => setCond(v)}
+                opciones={[
+                  { value: "responsable_inscripto", label: "Responsable Inscripto (facturas A y B)" },
+                  { value: "monotributo", label: "Monotributista (factura C)" },
+                  { value: "exento", label: "Exento (factura C)" },
+                ]}
+              />
+            </Field>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            El punto de venta tiene que estar dado de alta en ARCA como «Factura electrónica - Web services».
+          </p>
+        </li>
+        <li>
+          <p className="font-semibold">2. Autorizá a Cloud Esther en ARCA (una sola vez)</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Entrá a ARCA con tu clave fiscal → <b>Administrador de Relaciones de Clave Fiscal</b> → <b>Nueva relación</b> →
+            servicio <b>«Facturación electrónica»</b> → representante:{" "}
+            <b className="font-mono text-foreground">{e?.cuitCloudEsther ? conGuiones(e.cuitCloudEsther) : "el CUIT de Cloud Esther (te lo pasamos al activar)"}</b>.
+          </p>
+        </li>
+        <li>
+          <p className="font-semibold">3. Probá la conexión</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Cloud Esther le pregunta a ARCA por tu punto de venta. Si responde, desde ese momento cada factura sale con CAE real.
+          </p>
+        </li>
+      </ol>
+      {msg && (
+        <p className={`rounded-xl px-3 py-2 text-xs ${msg.ok ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200" : "bg-destructive/10 text-destructive"}`}>
+          {msg.texto}
+        </p>
+      )}
+      {arca.esAdmin ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={BTN_SECUNDARIO} disabled={!!ocupado} onClick={guardar}>
+            {ocupado === "guardar" ? "Guardando…" : "Guardar datos"}
+          </button>
+          <button type="button" className={BTN_PRIMARIO} disabled={!!ocupado || !e?.emisor} onClick={probar}>
+            <CheckCircle2 className="size-4" /> {ocupado === "probar" ? "Probando…" : "Probar conexión"}
+          </button>
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">Estos datos los carga el Administrador de la clínica.</p>
+      )}
+    </div>
+  );
+}
+
 function DatosFiscales({ ctx }: { ctx: Ctx }) {
   const real = useClinicaReal();
+  const arca = useArca();
   const { config } = storeFacturacion.usar();
   const [f, setF] = useState<ConfigFiscal>(config);
   const pf = paisFiscal(f.pais);
@@ -3163,22 +3481,24 @@ function DatosFiscales({ ctx }: { ctx: Ctx }) {
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/[0.04] p-3 ring-1 ring-primary/10">
           <span
-            className={`grid size-10 place-items-center rounded-2xl ${f.conectado ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+            className={`grid size-10 place-items-center rounded-2xl ${f.conectado || arca.conectado ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
           >
             <ShieldCheck className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">
-              {pf.bandera} {pf.ente}: {f.conectado ? "conectado" : "modo prueba (sin validez fiscal)"}
+              {pf.bandera} {pf.ente}: {f.conectado || arca.conectado ? "conectado" : "modo prueba (sin validez fiscal)"}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Comprobantes: {pf.comprobantes.join(", ")} · código de autorización:{" "}
               {pf.codigoAutorizacion} · moneda {pf.moneda}
             </p>
           </div>
-          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
-            Conexión fiscal: próximamente
-          </span>
+          {!arca.aplica && (
+            <span className="rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
+              Conexión fiscal: próximamente
+            </span>
+          )}
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className={BTN_SECUNDARIO} onClick={() => setF(config)}>
@@ -3189,9 +3509,22 @@ function DatosFiscales({ ctx }: { ctx: Ctx }) {
           </button>
         </div>
       </form>
+      <ConexionArca
+        ctx={ctx}
+        f={f}
+        onDatos={(c) => {
+          setF((p) => ({ ...p, ...c }));
+          setFacturacion("config", (p) => ({ ...p, ...c }));
+        }}
+      />
       <div className="flex gap-2.5 rounded-xl border border-primary/15 bg-primary/[0.04] p-3 text-[12px] text-muted-foreground">
         <Copy className="mt-0.5 size-3.5 shrink-0 text-primary" />
-        {real ? (
+        {real && arca.aplica ? (
+          <p>
+            <b className="text-foreground">Factura electrónica en Argentina:</b> con la conexión con ARCA funcionando, cada factura y nota
+            de crédito sale con CAE real y el QR de ARCA. Los recibos no se informan a ARCA.
+          </p>
+        ) : real ? (
           <p>
             <b className="text-foreground">Autorización con el ente fiscal de tu país</b> (ARCA, SII, DIAN, SUNAT, SAT,
             Hacienda…): la activa el equipo de Cloud Esther junto con vos. Hasta entonces, la autorización es de práctica.
